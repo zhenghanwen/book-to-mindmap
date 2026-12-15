@@ -1,133 +1,136 @@
 # book-to-mindmap
 
-一个将整本电子书（PDF / EPUB / DOCX / TXT）提炼为**纯净思维导图 Markdown（`.md`）** 的 Agent Skill 工具包。
+**English** | [中文](README-ZH.md)
 
-它结合了微软开源的 [`markitdown`](https://github.com/microsoft/markitdown) 确定性拆书分块能力，以及**以终为始（Purpose-Driven）**的两步法 AI 提示词框架，解决传统 AI 读长书时“照搬目录、前深后浅、节点文字过长”的痛点，输出可直接导入 **XMind、Markmap、MindNode、Obsidian** 的标准大纲文件。
+An Agent Skill toolkit that distills an entire ebook (PDF / EPUB / DOCX / TXT) into a **clean, mind-map-ready Markdown (`.md`)** file.
 
-## 为什么做这个 Skill？
+It combines Microsoft's open-source [`markitdown`](https://github.com/microsoft/markitdown) for deterministic parsing and chunking with a **purpose-driven, two-pass AI extraction framework**. It solves the common pitfalls of AI-generated mind maps — mechanically copied tables of contents, front-loaded detail, and overly long nodes — and produces a standard outline file that imports directly into **XMind, Markmap, MindNode, and Obsidian**.
 
-大多数“AI 生成思维导图”效果不佳，原因在于只写了“把这本书总结成导图”，却没有先定义**这张导图用来解决什么问题**。`book-to-mindmap` 强制在提炼前锁定导图作用，并按以下四种模式重构全书内容：
+## Why This Skill?
 
-| 导图作用 | 适用书籍 | 信息取舍与结构特征 |
+Most "AI-generated mind maps" fail because the prompt only says "summarize this book into a map", without defining **what the map is for**. `book-to-mindmap` locks down the purpose before extraction, then restructures the whole book into one of four modes:
+
+| Purpose | Best for | Information & structure |
 | :--- | :--- | :--- |
-| **建立全局地图** | 社科、商业、通识类 | 剥离故事与修辞，按“核心问题 -> 主干论点 -> 因果逻辑”组织（3~4 层） |
-| **提炼实操 SOP** | 工具书、方法论、教程 | 按“场景 -> 动词开头指令 -> 判断标准/避坑点”重组（4~5 层） |
-| **二次创作 / 讲稿底稿** | 书评、教程、分享拆解 | 允许非对称深度，重点展开反常识洞见、经典案例与金句 |
-| **精准知识库** | 教材、专业技术书籍 | 保留专有名词定义、模型要素与概念对比 |
+| **Global Overview** | Social science, business, general reading | Strip anecdotes and rhetoric; organize as "core question -> main arguments -> causal logic" (3–4 levels) |
+| **Actionable SOP** | How-to books, methodologies, tutorials | Reorganize as "scenario -> verb-first action -> criteria / pitfalls" (4–5 levels) |
+| **Content Creation / Talk Notes** | Reviews, tutorials, talk breakdowns | Asymmetric depth; expand counter-intuitive insights, classic cases, and quotes |
+| **Precision Knowledge Base** | Textbooks, technical books | Preserve exact terminology, model elements, and concept comparisons |
 
-## 项目结构
+## Project Structure
 
 ```text
 book-to-mindmap/
-├── README.md                # 本说明文档
-├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
-├── LICENSE                  # MIT 许可证
-├── .gitignore               # 忽略日志、中间产物与生成物
+├── README.md                # English documentation
+├── README-ZH.md             # Chinese documentation
+├── SKILL.md                 # Core Agent Skill spec and two-pass extraction instructions
+├── LICENSE                  # MIT License
+├── .gitignore               # Ignore logs, intermediate files, and generated output
 └── scripts/
-    └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+    └── split_book.py        # EPUB/PDF parsing and chunking via markitdown
 ```
 
-## 前置条件
+## Prerequisites
 
-根据你选择的路线，需要准备的东西不同。核心依赖链是：
+What you need depends on the route you choose. The core dependency chain is:
 
 ```text
-Python（含 pip） → markitdown → split_book.py 切块 → .md 思维导图 → XMind 导入
+Python (with pip) → markitdown → split_book.py chunking → .md mind map → XMind import
 ```
 
-| 前置条件 | 说明 | 什么时候必需 |
+| Prerequisite | Details | When required |
 | :--- | :--- | :--- |
-| **Python 3（建议 3.10+，含 pip）** | `markitdown` 是 Python 包，必须用 pip 安装。安装 Python 时勾选 “Add Python to PATH”，pip 会随 Python 一起装好 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
-| **markitdown**（微软出品） | 文档转 Markdown 工具，安装命令 `pip install markitdown` | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
-| **XMind 桌面客户端** | 用于把 `.md` 导入成思维导图（也可用 Markmap / MindNode / Obsidian 替代） | 两种路线都需要 |
-| **AI 助手** | WorkBuddy / Claude Code / Cursor / Codex 之一，用于加载本 Skill 并拆书 | 必需 |
+| **Python 3 (3.10+ recommended, with pip)** | `markitdown` is a Python package installed via pip. Check "Add Python to PATH" during installation; pip comes bundled with Python | **Required for local route**; skippable with WorkBuddy |
+| **markitdown** (by Microsoft) | Document-to-Markdown tool; install with `pip install markitdown` | **Required for local route**; skippable with WorkBuddy |
+| **XMind desktop client** | For importing `.md` into a mind map (or use Markmap / MindNode / Obsidian instead) | Required for both routes |
+| **An AI assistant** | One of WorkBuddy / Claude Code / Cursor / Codex, to load the Skill and process the book | Required |
 
-验证 Python 和 pip 是否已就绪：
+Verify Python and pip are ready:
 
 ```bash
 python --version
 pip --version
 ```
 
-> 两条路线怎么选：
-> * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip / markitdown，装好 Skill 就能拆书，只需准备 XMind。
-> * **路线 B（本地手动切块）**：先装 Python → 再 `pip install markitdown` → 运行 `scripts/split_book.py` 切块。这条路才需要上面表格里的 Python 环境。
+> Which route to take:
+> * **Route A (recommended, WorkBuddy)**: The assistant reads the ebook directly — no Python / pip / markitdown needed. Install the Skill, prepare XMind, and you are done.
+> * **Route B (local chunking)**: Install Python → `pip install markitdown` → run `scripts/split_book.py`. Only this route needs the Python environment above.
 
-## 使用流程：三步生成思维导图
+## Workflow: Generate a Mind Map in 3 Steps
 
-**安装 Skill → 安装微软转 Markdown 工具 → 把 Markdown 导入 XMind。**
+**Install the Skill → Install the Markdown converter → Import the Markdown into XMind.**
 
-### 第 1 步：安装 Skill
+### Step 1: Install the Skill
 
-本仓库遵循 Agent Skills 标准，可直接被 WorkBuddy、Claude Code、Cursor、Codex 等助手加载。
+This repo follows the Agent Skills standard and can be loaded by WorkBuddy, Claude Code, Cursor, Codex, and others.
 
-**WorkBuddy**：克隆到用户级技能目录。
+**WorkBuddy**: clone into the user-level skills directory.
 
 ```bash
 git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
 ```
 
-在 Windows 上对应 `C:\Users\<你的用户名>\.workbuddy\skills\book-to-mindmap`。
+On Windows this is `C:\Users\<your-username>\.workbuddy\skills\book-to-mindmap`.
 
-**Claude Code / Cursor / Codex**：克隆到各自的技能目录。
+**Claude Code / Cursor / Codex**: clone into their respective skills directories.
 
 ```bash
 git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
 ```
 
-也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
+Alternatively, just place `SKILL.md` and `scripts/` under `.claude/skills/book-to-mindmap` or `.workbuddy/skills/book-to-mindmap` in your project — it will be picked up automatically.
 
-### 第 2 步：安装微软转 Markdown 工具
+### Step 2: Install the Microsoft Markdown Converter
 
-拆书脚本 `scripts/split_book.py` 依赖微软的 `markitdown`，用于把电子书解析成文本并按字数切块：
+The chunking script `scripts/split_book.py` relies on Microsoft's `markitdown` to parse ebooks into text and split by character count:
 
 ```bash
 pip install markitdown
 ```
 
-> 说明：这一步**以 Python 环境为前提**（见上方「前置条件」）——`markitdown` 是 Python 包，靠 pip 安装。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip / markitdown 都可以跳过；只有当你想在本地手动切块时才需要。
+> Note: this step **requires a Python environment** (see Prerequisites above) — `markitdown` is a Python package installed via pip. If you use an AI assistant like WorkBuddy that can read ebooks directly, the assistant parses the file itself and you can skip Python / pip / markitdown entirely. You only need them for local chunking.
 
-### 第 3 步：把 Markdown 导入 XMind
+### Step 3: Import the Markdown into XMind
 
-让 Skill 处理电子书，生成一份纯净的 `.md` 文件（见下方“使用示例”）。然后在 XMind 中导入：
+Let the Skill process the ebook and produce a clean `.md` file (see Usage Examples below). Then import it into XMind:
 
-**文件 → 导入 → Markdown**，选择生成的 `.md` 文件，即可自动生成思维导图。
+**File → Import → Markdown**, select the generated `.md` file, and the mind map is created automatically.
 
-导入前请准备：
-* 安装 **XMind**（桌面客户端）；
-* 产出文件是符合规范的 `.md`（只用 `#` 标题和 `-` 列表，不含表格、HTML 或分割线）——本 Skill 的输出已满足该要求。
+Before importing:
+* Install **XMind** (desktop client);
+* Ensure the output is a well-formed `.md` (only `#` headings and `-` lists, no tables, HTML, or horizontal rules) — this Skill's output already meets that requirement.
 
-### （可选）本地手动切块
+### (Optional) Manual Local Chunking
 
-如果你想先把电子书切成均匀文本块，再分批喂给网页版 AI：
+If you want to split the ebook into uniform text chunks first and feed them to a web-based AI in batches:
 
 ```bash
 python scripts/split_book.py "path/to/book.epub" --chunk-size 15000 --out-dir chunks
 ```
 
-运行后会生成 `chunks/00_full_raw.md` 以及按 1.5 万字自动切分的 `chunks/part_01.txt`、`part_02.txt` 等文件。
+This produces `chunks/00_full_raw.md` plus `chunks/part_01.txt`, `part_02.txt`, etc., split at roughly 15,000 characters.
 
-## 使用示例
+## Usage Examples
 
-在支持 Skill 的 AI 助手中直接上传书籍或指定文件路径：
+In a Skill-enabled AI assistant, upload the book or specify its file path:
 
-* **全局概览模式**：
-  > 用 `book-to-mindmap` 把这本书转成一份用于**建立全局地图**的 Markdown 思维导图文件。
-* **实操落地模式**：
-  > 用 `book-to-mindmap` 提取这本书的**实操 SOP**，输出纯净 `.md` 文件，动作节点全部用动词开头。
-* **内容拆解模式**：
-  > 用 `book-to-mindmap` 帮我做一份适合写书评/做视频讲稿的思维导图 Markdown，保留核心案例和金句。
+* **Global overview**:
+  > Use `book-to-mindmap` to turn this book into a Markdown mind map for a **global overview**.
+* **Actionable SOP**:
+  > Use `book-to-mindmap` to extract an **actionable SOP** from this book, output a clean `.md` file, and start every action node with a verb.
+* **Content breakdown**:
+  > Use `book-to-mindmap` to make a mind map for a book review / video script, keeping the core cases and quotes.
 
-## 其他渲染方式
+## Other Rendering Options
 
-本 Skill 的产物是纯净 `.md` 文件，除 XMind 外还可以：
+The Skill outputs clean `.md` files, which besides XMind can also be used with:
 
-* **Markmap 一键出图**（支持导出 SVG / PNG）：
+* **Markmap** one-click rendering (export to SVG / PNG):
   ```bash
-  npx markmap-cli 书名_思维导图.md
+  npx markmap-cli book_mindmap.md
   ```
-* **MindNode**：选择「导入 -> Markdown」直接生成导图；
-* **Obsidian**：配合 Enhancing Mindmap 或 Markmap 插件直接在笔记库内预览。
+* **MindNode**: choose "Import -> Markdown" to generate the map directly;
+* **Obsidian**: preview inside your vault with the Enhancing Mindmap or Markmap plugin.
 
 ## License
 
