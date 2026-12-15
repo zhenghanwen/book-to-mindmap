@@ -11,6 +11,16 @@ Convert a book into a pure, high-signal `.md` mind map file by pairing determini
 - The user wants to turn an uploaded book (PDF, EPUB, DOCX, TXT) or a known book title into a mind-map-ready Markdown file.
 - The user wants a structured book breakdown, reading framework, or actionable SOP ready for XMind, Markmap, MindNode, or Obsidian.
 
+## Setup (do once, before first use)
+
+Dependencies are installed at setup time, not on first run. In the skill directory:
+
+```bash
+python scripts/setup_deps.py
+```
+
+This resolves the current interpreter, installs `requirements.txt` through a source-fallback chain (PyPI official first), and verifies imports. Confirm with `python scripts/setup_deps.py --check`. Use the same interpreter for setup and running scripts — an absolute path such as `"C:\path\to\python.exe" -m pip install -r requirements.txt` avoids installing into the wrong Python when several are present.
+
 ## Steps
 
 ### 1. Parse and Chunk the Book with `markitdown`
@@ -21,7 +31,9 @@ When given a local book file (PDF, EPUB, DOCX, TXT), run `scripts/split_book.py`
 python scripts/split_book.py "<book_file_path>" --chunk-size 15000 --out-dir chunks
 ```
 
-If `markitdown` is not installed or slow to install, you can skip this script entirely: an AI assistant with file-reading ability can parse the book directly and process it section by section. If you do need local chunking, install it (`pip install markitdown`) or fall back to Python's standard library (`zipfile` + `re` for EPUB, which are always available). This script is optional, not required.
+**Dependency is provisioned at skill setup time, not on first run.** Third-party dependencies are pinned in `requirements.txt` and installed when the skill is set up, by running `scripts/setup_deps.py` (multi-source fallback + import verification). At runtime `split_book.py` only performs a fast check; if the dependency is missing or mismatched it prints a ready-to-copy fix command using the absolute interpreter path — e.g. `"<absolute-python>" -m pip install -r requirements.txt` — instead of crashing on `import`. Verify anytime with `"<absolute-python>" scripts/setup_deps.py --check`.
+
+If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly and process it section by section — Python/`markitdown` are then unnecessary, and Python's standard library (`zipfile` + `re` for EPUB) is always available as a fallback.
 
 ### 2. Lock the Mind Map's Purpose
 

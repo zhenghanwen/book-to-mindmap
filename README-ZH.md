@@ -24,10 +24,12 @@ book-to-mindmap/
 ├── README.md                # 英文说明文档
 ├── README-ZH.md             # 中文说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
+├── requirements.txt         # 第三方依赖声明（markitdown）
 ├── LICENSE                  # MIT 许可证
 ├── .gitignore               # 忽略日志、中间产物与生成物
 └── scripts/
-    └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+    ├── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+    └── setup_deps.py        # 安装阶段依赖安装/自检脚本（多源回退）
 ```
 
 ## 前置条件
@@ -41,20 +43,25 @@ Python（含 pip） → markitdown → split_book.py 切块 → .md 思维导图
 | 前置条件 | 说明 | 什么时候必需 |
 | :--- | :--- | :--- |
 | **Python 3（建议 3.10+，含 pip）** | `markitdown` 是 Python 包，必须用 pip 安装。安装 Python 时勾选 “Add Python to PATH”，pip 会随 Python 一起装好 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
-| **markitdown**（微软出品） | 文档转 Markdown 工具，安装命令 `pip install markitdown` | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **markitdown**（微软出品） | 文档转 Markdown 工具，由 `scripts/setup_deps.py` 在安装阶段自动安装并校验 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
 | **XMind 桌面客户端** | 用于把 `.md` 导入成思维导图（也可用 Markmap / MindNode / Obsidian 替代） | 两种路线都需要 |
 | **AI 助手** | WorkBuddy / Claude Code / Cursor / Codex 之一，用于加载本 Skill 并拆书 | 必需 |
 
-验证 Python 和 pip 是否已就绪：
+**先确认当前用的是哪个 Python**——很多机器上有两套 Python，裸写 `pip install` 可能装进另一个环境，导致"装了却用不上"：
 
 ```bash
 python --version
-pip --version
+python -c "import sys; print(sys.executable)"
+python -m pip --version
 ```
+
+安装时一律用 `<Python 绝对路径> -m pip`，不要用裸 `pip`，这样能保证包装进运行脚本的同一个环境。
 
 > 两条路线怎么选：
 > * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip / markitdown，装好 Skill 就能拆书，只需准备 XMind。
-> * **路线 B（本地手动切块）**：先装 Python → 再 `pip install markitdown` → 运行 `scripts/split_book.py` 切块。这条路才需要上面表格里的 Python 环境。
+> * **路线 B（本地手动切块）**：先装 Python → 运行 `scripts/setup_deps.py`（在安装阶段装好依赖并自检）→ 运行 `scripts/split_book.py` 切块。这条路才需要上面表格里的 Python 环境。
+
+**依赖是怎么装的**：第三方依赖在**安装阶段**一次性装好，而不是首次运行时才报缺失。`scripts/setup_deps.py` 会解析当前解释器、按源回退链安装 `requirements.txt`（官方源优先，其次阿里/腾讯/豆瓣，每个源单独设超时），并校验 import 是否成功。官方源放首位是因为镜像可能不同步——例如清华源曾对 `markitdown` 返回 `no matching distribution`。若运行时仍缺依赖，`split_book.py` 会快速失败并打印一条带解释器绝对路径、可直接复制的修复命令，而不是崩在 `import`。
 
 ## 使用流程：三步生成思维导图
 
@@ -80,12 +87,24 @@ git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/bo
 
 也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
 
-### 第 2 步：安装微软转 Markdown 工具
+### 第 2 步：安装并校验依赖（安装阶段）
 
-拆书脚本 `scripts/split_book.py` 依赖微软的 `markitdown`，用于把电子书解析成文本并按字数切块：
+拆书脚本 `scripts/split_book.py` 依赖微软的 `markitdown`。安装阶段一次性装好并校验：
 
 ```bash
-pip install markitdown
+python scripts/setup_deps.py
+```
+
+该脚本会按多源回退安装 `requirements.txt` 并检查 import。若只想校验、不安装：
+
+```bash
+python scripts/setup_deps.py --check
+```
+
+如果机器上有多个 Python 版本，用你打算运行脚本的那个解释器的绝对路径，确保安装与运行用的是同一个环境：
+
+```bash
+"/absolute/path/to/python.exe" scripts/setup_deps.py
 ```
 
 > 说明：这一步**以 Python 环境为前提**（见上方「前置条件」）——`markitdown` 是 Python 包，靠 pip 安装。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip / markitdown 都可以跳过；只有当你想在本地手动切块时才需要。

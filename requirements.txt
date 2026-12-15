@@ -1,0 +1,4 @@
+# Third-party dependencies for book-to-mindmap.
+# Install at skill setup time, not on first run:
+#   "<absolute-python>" -m pip install -r requirements.txt
+markitdown>=0.1.0
