@@ -27,9 +27,11 @@ book-to-mindmap/
     └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
 ```
 
-## 快速开始
+## 使用流程：三步生成思维导图
 
-### 1. 安装 Skill
+**安装 Skill → 安装微软转 Markdown 工具 → 把 Markdown 导入 XMind。**
+
+### 第 1 步：安装 Skill
 
 本仓库遵循 Agent Skills 标准，可直接被 WorkBuddy、Claude Code、Cursor、Codex 等助手加载。
 
@@ -49,19 +51,29 @@ git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/bo
 
 也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
 
-### 2. 安装依赖（可选）
+### 第 2 步：安装微软转 Markdown 工具
 
-`scripts/split_book.py` 依赖微软 `markitdown`，仅当你想在本地手动切分电子书时才需要安装：
+拆书脚本 `scripts/split_book.py` 依赖微软的 `markitdown`，用于把电子书解析成文本并按字数切块：
 
 ```bash
 pip install markitdown
 ```
 
-用 WorkBuddy 等 AI 助手直接拆书时无需安装此依赖——助手会自行读取并解析电子书。
+> 说明：如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，这一步可以跳过；只有当你想在本地手动切块时才必须安装。
 
-### 3. 手动运行拆书脚本（可选）
+### 第 3 步：把 Markdown 导入 XMind
 
-如果你想先把本地电子书切分成均匀文本块，再分批喂给网页版 AI：
+让 Skill 处理电子书，生成一份纯净的 `.md` 文件（见下方“使用示例”）。然后在 XMind 中导入：
+
+**文件 → 导入 → Markdown**，选择生成的 `.md` 文件，即可自动生成思维导图。
+
+导入前请准备：
+* 安装 **XMind**（桌面客户端）；
+* 产出文件是符合规范的 `.md`（只用 `#` 标题和 `-` 列表，不含表格、HTML 或分割线）——本 Skill 的输出已满足该要求。
+
+### （可选）本地手动切块
+
+如果你想先把电子书切成均匀文本块，再分批喂给网页版 AI：
 
 ```bash
 python scripts/split_book.py "path/to/book.epub" --chunk-size 15000 --out-dir chunks
@@ -80,15 +92,15 @@ python scripts/split_book.py "path/to/book.epub" --chunk-size 15000 --out-dir ch
 * **内容拆解模式**：
   > 用 `book-to-mindmap` 帮我做一份适合写书评/做视频讲稿的思维导图 Markdown，保留核心案例和金句。
 
-## 渲染与查看产物
+## 其他渲染方式
 
-本 Skill 的最终产物是严格只包含 `#` 标题和 `-` 列表的纯净 `.md` 文件（不含表格、HTML 或分割线），你可以直接：
+本 Skill 的产物是纯净 `.md` 文件，除 XMind 外还可以：
 
 * **Markmap 一键出图**（支持导出 SVG / PNG）：
   ```bash
   npx markmap-cli 书名_思维导图.md
   ```
-* **XMind / MindNode**：选择「导入 -> Markdown」直接生成导图；
+* **MindNode**：选择「导入 -> Markdown」直接生成导图；
 * **Obsidian**：配合 Enhancing Mindmap 或 Markmap 插件直接在笔记库内预览。
 
 ## License
