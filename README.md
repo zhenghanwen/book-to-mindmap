@@ -19,31 +19,45 @@
 
 ```text
 book-to-mindmap/
-├── README.md
+├── README.md                # 本说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
+├── LICENSE                  # MIT 许可证
+├── .gitignore               # 忽略日志、中间产物与生成物
 └── scripts/
     └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
 ```
 
 ## 快速开始
 
-### 1. 安装依赖
+### 1. 安装 Skill
 
-本地解析脚本依赖微软 `markitdown`：
+本仓库遵循 Agent Skills 标准，可直接被 WorkBuddy、Claude Code、Cursor、Codex 等助手加载。
+
+**WorkBuddy**：克隆到用户级技能目录。
+
+```bash
+git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
+```
+
+在 Windows 上对应 `C:\Users\<你的用户名>\.workbuddy\skills\book-to-mindmap`。
+
+**Claude Code / Cursor / Codex**：克隆到各自的技能目录。
+
+```bash
+git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
+```
+
+也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
+
+### 2. 安装依赖（可选）
+
+`scripts/split_book.py` 依赖微软 `markitdown`，仅当你想在本地手动切分电子书时才需要安装：
 
 ```bash
 pip install markitdown
 ```
 
-### 2. 安装 Skill（兼容 Agent Skills 标准）
-
-将本仓库克隆到你的 AI Agent 技能目录（支持 Claude Code、Cursor、Codex 等）：
-
-```bash
-git clone https://github.com/<your-username>/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
-```
-
-或仅放到当前项目的 `.claude/skills/book-to-mindmap` 目录下即可自动生效。
+用 WorkBuddy 等 AI 助手直接拆书时无需安装此依赖——助手会自行读取并解析电子书。
 
 ### 3. 手动运行拆书脚本（可选）
 

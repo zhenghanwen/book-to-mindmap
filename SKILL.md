@@ -21,7 +21,7 @@ When given a local book file (PDF, EPUB, DOCX, TXT), run `scripts/split_book.py`
 python scripts/split_book.py "<book_file_path>" --chunk-size 15000 --out-dir chunks
 ```
 
-If `markitdown` is not installed in the current environment, install it (`pip install markitdown`) or extract text with available Python PDF/EPUB libraries as a fallback.
+If `markitdown` is not installed or slow to install, you can skip this script entirely: an AI assistant with file-reading ability can parse the book directly and process it section by section. If you do need local chunking, install it (`pip install markitdown`) or fall back to Python's standard library (`zipfile` + `re` for EPUB, which are always available). This script is optional, not required.
 
 ### 2. Lock the Mind Map's Purpose
 
