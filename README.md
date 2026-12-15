@@ -1,0 +1,82 @@
+# book-to-mindmap
+
+一个将整本电子书（PDF / EPUB / DOCX / TXT）提炼为**纯净思维导图 Markdown（`.md`）** 的 Agent Skill 工具包。
+
+它结合了微软开源的 [`markitdown`](https://github.com/microsoft/markitdown) 确定性拆书分块能力，以及**以终为始（Purpose-Driven）**的两步法 AI 提示词框架，解决传统 AI 读长书时“照搬目录、前深后浅、节点文字过长”的痛点，输出可直接导入 **XMind、Markmap、MindNode、Obsidian** 的标准大纲文件。
+
+## 为什么做这个 Skill？
+
+大多数“AI 生成思维导图”效果不佳，原因在于只写了“把这本书总结成导图”，却没有先定义**这张导图用来解决什么问题**。`book-to-mindmap` 强制在提炼前锁定导图作用，并按以下四种模式重构全书内容：
+
+| 导图作用 | 适用书籍 | 信息取舍与结构特征 |
+| :--- | :--- | :--- |
+| **建立全局地图** | 社科、商业、通识类 | 剥离故事与修辞，按“核心问题 -> 主干论点 -> 因果逻辑”组织（3~4 层） |
+| **提炼实操 SOP** | 工具书、方法论、教程 | 按“场景 -> 动词开头指令 -> 判断标准/避坑点”重组（4~5 层） |
+| **二次创作 / 讲稿底稿** | 书评、教程、分享拆解 | 允许非对称深度，重点展开反常识洞见、经典案例与金句 |
+| **精准知识库** | 教材、专业技术书籍 | 保留专有名词定义、模型要素与概念对比 |
+
+## 项目结构
+
+```text
+book-to-mindmap/
+├── README.md
+├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
+└── scripts/
+    └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+```
+
+## 快速开始
+
+### 1. 安装依赖
+
+本地解析脚本依赖微软 `markitdown`：
+
+```bash
+pip install markitdown
+```
+
+### 2. 安装 Skill（兼容 Agent Skills 标准）
+
+将本仓库克隆到你的 AI Agent 技能目录（支持 Claude Code、Cursor、Codex 等）：
+
+```bash
+git clone https://github.com/<your-username>/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
+```
+
+或仅放到当前项目的 `.claude/skills/book-to-mindmap` 目录下即可自动生效。
+
+### 3. 手动运行拆书脚本（可选）
+
+如果你想先把本地电子书切分成均匀文本块，再分批喂给网页版 AI：
+
+```bash
+python scripts/split_book.py "path/to/book.epub" --chunk-size 15000 --out-dir chunks
+```
+
+运行后会生成 `chunks/00_full_raw.md` 以及按 1.5 万字自动切分的 `chunks/part_01.txt`、`part_02.txt` 等文件。
+
+## 使用示例
+
+在支持 Skill 的 AI 助手中直接上传书籍或指定文件路径：
+
+* **全局概览模式**：
+  > 用 `book-to-mindmap` 把这本书转成一份用于**建立全局地图**的 Markdown 思维导图文件。
+* **实操落地模式**：
+  > 用 `book-to-mindmap` 提取这本书的**实操 SOP**，输出纯净 `.md` 文件，动作节点全部用动词开头。
+* **内容拆解模式**：
+  > 用 `book-to-mindmap` 帮我做一份适合写书评/做视频讲稿的思维导图 Markdown，保留核心案例和金句。
+
+## 渲染与查看产物
+
+本 Skill 的最终产物是严格只包含 `#` 标题和 `-` 列表的纯净 `.md` 文件（不含表格、HTML 或分割线），你可以直接：
+
+* **Markmap 一键出图**（支持导出 SVG / PNG）：
+  ```bash
+  npx markmap-cli 书名_思维导图.md
+  ```
+* **XMind / MindNode**：选择「导入 -> Markdown」直接生成导图；
+* **Obsidian**：配合 Enhancing Mindmap 或 Markmap 插件直接在笔记库内预览。
+
+## License
+
+MIT
