@@ -27,6 +27,32 @@ book-to-mindmap/
     └── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
 ```
 
+## 前置条件
+
+根据你选择的路线，需要准备的东西不同。核心依赖链是：
+
+```text
+Python（含 pip） → markitdown → split_book.py 切块 → .md 思维导图 → XMind 导入
+```
+
+| 前置条件 | 说明 | 什么时候必需 |
+| :--- | :--- | :--- |
+| **Python 3（建议 3.10+，含 pip）** | `markitdown` 是 Python 包，必须用 pip 安装。安装 Python 时勾选 “Add Python to PATH”，pip 会随 Python 一起装好 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **markitdown**（微软出品） | 文档转 Markdown 工具，安装命令 `pip install markitdown` | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **XMind 桌面客户端** | 用于把 `.md` 导入成思维导图（也可用 Markmap / MindNode / Obsidian 替代） | 两种路线都需要 |
+| **AI 助手** | WorkBuddy / Claude Code / Cursor / Codex 之一，用于加载本 Skill 并拆书 | 必需 |
+
+验证 Python 和 pip 是否已就绪：
+
+```bash
+python --version
+pip --version
+```
+
+> 两条路线怎么选：
+> * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip / markitdown，装好 Skill 就能拆书，只需准备 XMind。
+> * **路线 B（本地手动切块）**：先装 Python → 再 `pip install markitdown` → 运行 `scripts/split_book.py` 切块。这条路才需要上面表格里的 Python 环境。
+
 ## 使用流程：三步生成思维导图
 
 **安装 Skill → 安装微软转 Markdown 工具 → 把 Markdown 导入 XMind。**
@@ -59,7 +85,7 @@ git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/bo
 pip install markitdown
 ```
 
-> 说明：如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，这一步可以跳过；只有当你想在本地手动切块时才必须安装。
+> 说明：这一步**以 Python 环境为前提**（见上方「前置条件」）——`markitdown` 是 Python 包，靠 pip 安装。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip / markitdown 都可以跳过；只有当你想在本地手动切块时才需要。
 
 ### 第 3 步：把 Markdown 导入 XMind
 
