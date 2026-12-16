@@ -1,6 +1,20 @@
 ---
 name: book-to-mindmap
+display_name: 电子书转思维导图
+display_name_en: Book to Mindmap
 description: Convert a book, PDF, EPUB, or long reading material into a mind map, delivered as Markdown (.md), PNG images, and/or PDF. Use when the user asks to turn a book into a mind map (思维导图), generate a book knowledge framework, extract an outline for XMind/Markmap/MindNode/Obsidian, or produce image/PDF mind maps from reading material.
+description_zh: 把整本电子书（PDF/EPUB/DOCX/TXT）转成思维导图，可输出 Markdown、PNG 图片、PDF，支持整本一张或每章一张。
+description_en: Turn an ebook (PDF/EPUB/DOCX/TXT) into a mind map, delivered as Markdown, PNG images and/or PDF — one map for the whole book or one per chapter.
+examples_zh:
+  - 用 book-to-mindmap 把这本书做成每章一张思维导图，输出 PNG 和 PDF
+  - 用 book-to-mindmap 把这本书整理成一份建立全局地图的思维导图 Markdown
+  - 用 book-to-mindmap 提取这本书的实操 SOP
+examples_en:
+  - Turn this book into one mind map per chapter as PNG and PDF
+  - Build a global-overview mind map of this book as Markdown
+  - Extract an actionable SOP from this book
+version: 1.0.0
+author: zhenghanwen
 ---
 # Book to Mindmap
 
