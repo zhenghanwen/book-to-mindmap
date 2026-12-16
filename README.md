@@ -1,161 +1,167 @@
 # book-to-mindmap
 
-**English** | [中文](README-ZH.md)
+**中文** | [English](README-EN.md)
 
-An Agent Skill toolkit that distills an entire ebook (PDF / EPUB / DOCX / TXT) into a **mind map**, deliverable as **Markdown (`.md`), PNG images, PDF, or all of them**.
+一个将整本电子书（PDF / EPUB / DOCX / TXT）提炼为**思维导图** 的 Agent Skill 工具包，可按需要输出 **Markdown（`.md`）、图片（`.png`）、PDF（`.pdf`）** 三种格式（或全部）。
 
-It combines Microsoft's open-source [`markitdown`](https://github.com/microsoft/markitdown) for deterministic parsing and chunking with a **purpose-driven, two-pass AI extraction framework**. It solves the common pitfalls of AI-generated mind maps — mechanically copied tables of contents, front-loaded detail, and overly long nodes — and produces a standard Markdown outline that imports directly into **XMind, Markmap, MindNode, and Obsidian**. Image/PDF output uses a calibrated **XMind-like style** (low-saturation palette, four visual levels, tapering connectors, left/right visual-weight balance), ready to read or print.
+它结合了微软开源的 [`markitdown`](https://github.com/microsoft/markitdown) 确定性拆书分块能力，以及**以终为始（Purpose-Driven）**的两步法 AI 提示词框架，解决传统 AI 读长书时“照搬目录、前深后浅、节点文字过长”的痛点。Markdown 输出可直接导入 **XMind、Markmap、MindNode、Obsidian**；图片/PDF 输出采用经过校准的 **XMind 经典样式**（低饱和配色、四层节点、线条渐细、左右视觉重量平衡），可直接翻阅或打印。
 
-> The Skill first asks two questions: (1) **Scope** — one mind map for the whole book, or one per chapter; (2) **Format(s)** — md / png / pdf, multi-select. Scope decides whether you get 1 map or N maps.
+> 使用时，Skill 会先问你两个问题：① **范围**——整本书做成一张思维导图，还是每一章各做一张？② **格式**——md / png / pdf 可多选（或全部）。范围决定输出 1 张还是 N 张导图。
 
-## Why This Skill?
+## 为什么做这个 Skill？
 
-Most "AI-generated mind maps" fail because the prompt only says "summarize this book into a map", without defining **what the map is for**. `book-to-mindmap` locks down the purpose before extraction, then restructures the whole book into one of four modes:
+大多数“AI 生成思维导图”效果不佳，原因在于只写了“把这本书总结成导图”，却没有先定义**这张导图用来解决什么问题**。`book-to-mindmap` 强制在提炼前锁定导图作用，并按以下四种模式重构全书内容：
 
-| Purpose | Best for | Information & structure |
+| 导图作用 | 适用书籍 | 信息取舍与结构特征 |
 | :--- | :--- | :--- |
-| **Global Overview** | Social science, business, general reading | Strip anecdotes and rhetoric; organize as "core question -> main arguments -> causal logic" (3–4 levels) |
-| **Actionable SOP** | How-to books, methodologies, tutorials | Reorganize as "scenario -> verb-first action -> criteria / pitfalls" (4–5 levels) |
-| **Content Creation / Talk Notes** | Reviews, tutorials, talk breakdowns | Asymmetric depth; expand counter-intuitive insights, classic cases, and quotes |
-| **Precision Knowledge Base** | Textbooks, technical books | Preserve exact terminology, model elements, and concept comparisons |
+| **建立全局地图** | 社科、商业、通识类 | 剥离故事与修辞，按“核心问题 -> 主干论点 -> 因果逻辑”组织（3~4 层） |
+| **提炼实操 SOP** | 工具书、方法论、教程 | 按“场景 -> 动词开头指令 -> 判断标准/避坑点”重组（4~5 层） |
+| **二次创作 / 讲稿底稿** | 书评、教程、分享拆解 | 允许非对称深度，重点展开反常识洞见、经典案例与金句 |
+| **精准知识库** | 教材、专业技术书籍 | 保留专有名词定义、模型要素与概念对比 |
 
-## Project Structure
+## 项目结构
 
 ```text
 book-to-mindmap/
-├── README.md                # English documentation
-├── README-ZH.md             # Chinese documentation
-├── SKILL.md                 # Core Agent Skill spec and two-pass extraction instructions
-├── requirements.txt         # Third-party deps (markitdown + pillow + pypdfium2)
-├── LICENSE                  # MIT License
-├── .gitignore               # Ignore logs, intermediate files, and generated output
+├── README.md                # 中文说明文档（主）
+├── README-EN.md             # 英文说明文档
+├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
+├── requirements.txt         # 第三方依赖声明（markitdown + pillow + pypdfium2）
+├── LICENSE                  # MIT 许可证
+├── .gitignore               # 忽略日志、中间产物与生成物
 └── scripts/
-    ├── ensure_deps.py       # Runtime dependency self-healing: auto-install missing deps (core)
-    ├── split_book.py        # EPUB/PDF parsing and chunking via markitdown
-    ├── render_mindmap.py    # Render .md to PNG/PDF in XMind-like style
-    └── setup_deps.py        # Optional explicit pre-install/verify with source fallback
+    ├── ensure_deps.py       # 运行时依赖自愈：缺失即自动安装并校验（核心）
+    ├── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+    ├── render_mindmap.py    # 把 .md 渲染为 PNG / PDF（XMind 经典样式）
+    └── setup_deps.py        # 可选的显式预装/自检脚本（多源回退）
 ```
 
-## Rendering to images or PDF
+## 输出格式与渲染
 
-After producing the Markdown, render it with `scripts/render_mindmap.py` (fixed XMind-like style, no browser needed):
+生成 Markdown 后，可用 `scripts/render_mindmap.py` 渲染成图片或 PDF（样式固定为 XMind 经典风格，无需浏览器）：
 
 ```bash
+# 单章 -> PNG
+python scripts/render_mindmap.py chapters/第01章.md --format png --out-dir out_png
+
+# 整本书目录 -> PNG + PDF + 合并成一本 PDF
 python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
 ```
 
-`--format` is **multi-select**: pass any combination of `md png pdf` (space- or comma-separated, e.g. `--format md png` or `--format md,png`), with `all` as shorthand for all three. `--scale` sets PNG sharpness (default 2); `--dpi` sets PDF resolution (default 150); `--merge` combines all pages into one book PDF.
+`--format` **支持多选**：可同时传 `md png pdf` 中的任意组合（空格或逗号分隔均可，如 `--format md png` 或 `--format md,png`），`all` 是三者全选的简写；`--scale` 控制 PNG 清晰度（默认 2）；`--dpi` 控制 PDF 分辨率（默认 150）；`--merge` 将所有页面等比居中合并为一个多页 PDF。
 
-**Scope (asked by the Skill up front):**
-- **Whole book** — one `<book>_思维导图.md` rooted at the book title, chapters as branches → 1 PNG / 1 PDF. Best for a quick global framework.
-- **Per chapter** — one `.md` per chapter (`# 第N章 章名`) under `chapters/` → N PNGs / N PDFs; add `--merge` for one combined book. Best for textbooks and detailed study. The style has four fixed levels: (1) central topic in a white blue-bordered box with a "+" badge; (2) main branches as low-saturation solid colour + white text; (3) children as pale tint + dark text; (4) leaves with no background, only a thin connector and text. Colour encodes branch membership only, connectors taper with depth, and branches are balanced left/right by visual weight.
+**范围选择（Skill 会先询问）：**
+- **整本一张图**：全书写进一个 `<书名>_思维导图.md`，根结点是书名、各章作为分支，渲染出 1 张 PNG / 1 个 PDF。适合快速建立全局框架。
+- **每章一张图**：每章各自一个 `# 第N章 章名` 的 `.md`（放在 `chapters/` 目录），渲染出 N 张 PNG / N 个 PDF，加 `--merge` 可再合成一本。适合教材与深度复习。
 
-## Prerequisites
+渲染样式四层规则：①中心主题白底蓝框＋蓝色圆标；②主干低饱和彩色实心＋白字；③子项浅色底＋深色字；④末梢无背景、仅连线＋文字。配色只编码"属于哪条分支"，线条随层级渐细渐淡，主干按子树重量左右平衡分布。
 
-What you need depends on the route you choose. The core dependency chain is:
+## 前置条件
+
+根据你选择的路线，需要准备的东西不同。核心依赖链是：
 
 ```text
-Python (with pip) → markitdown → split_book.py chunking → .md mind map → XMind import
+Python（含 pip） → markitdown → split_book.py 切块 → .md 思维导图 → XMind 导入
 ```
 
-| Prerequisite | Details | When required |
+| 前置条件 | 说明 | 什么时候必需 |
 | :--- | :--- | :--- |
-| **Python 3 (3.10+ recommended, with pip)** | Needed to run the scripts; `markitdown`/`pillow`/`pypdfium2` are auto-installed at runtime. Check "Add Python to PATH"; pip comes bundled | **Required for local route**; skippable with WorkBuddy |
-| **markitdown / pillow / pypdfium2** | Auto-installed at runtime by `scripts/ensure_deps.py`, no manual action needed | Auto-installed on script route; skippable with WorkBuddy |
-| **XMind desktop client** | For importing `.md` into a mind map (or use Markmap / MindNode / Obsidian instead) | Required for both routes |
-| **An AI assistant** | One of WorkBuddy / Claude Code / Cursor / Codex, to load the Skill and process the book | Required |
+| **Python 3（建议 3.10+，含 pip）** | 脚本运行依赖它；`markitdown`/`pillow`/`pypdfium2` 会在运行时按需自动安装 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **markitdown / pillow / pypdfium2** | 三个 Python 包由 `scripts/ensure_deps.py` 在**运行时自动安装**，无需手动操作 | 脚本路线会自动装；用 WorkBuddy 直接拆书可跳过 |
+| **XMind 桌面客户端** | 用于把 `.md` 导入成思维导图（也可用 Markmap / MindNode / Obsidian 替代） | 两种路线都需要 |
+| **AI 助手** | WorkBuddy / Claude Code / Cursor / Codex 之一，用于加载本 Skill 并拆书 | 必需 |
 
-> Which route to take:
-> * **Route A (recommended, WorkBuddy)**: The assistant reads the ebook directly — no Python / pip needed. Install the Skill, prepare XMind, and you are done.
-> * **Route B (local chunking)**: Install Python → just run `scripts/split_book.py` or `scripts/render_mindmap.py`; missing dependencies are **auto-installed** on first use and the script continues — no errors.
+> 两条路线怎么选：
+> * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip，装好 Skill 就能拆书，只需准备 XMind。
+> * **路线 B（本地手动切块）**：装好 Python → 直接运行 `scripts/split_book.py` 或 `scripts/render_mindmap.py`，缺的依赖会**自动安装**并继续，不会报错。
 
-**Dependencies are self-healing (never a missing-dependency error).** `scripts/ensure_deps.py` checks each dependency at runtime and, if missing, auto-installs it via the **same interpreter that runs the script** (`sys.executable -m pip`) through a multi-source fallback chain (PyPI official first, then Aliyun / Tencent / Douban with per-source timeouts), then verifies the import. A present dependency is a no-op. This logic lives inside the Skill, so it works for every Agent and install method — nothing extra is needed at "skill install" time. `scripts/setup_deps.py` is an **optional** explicit pre-install entry point (offline prep / CI). On controlled machines set `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` to disable auto-install (a clear error is then raised instead of a crash).
+**依赖是自愈的（不会报缺依赖错误）**：`scripts/ensure_deps.py` 在脚本运行时检测依赖，缺失就用**运行脚本的同一个 Python 解释器**（`sys.executable -m pip`）按多源回退链自动安装（官方源优先，其次阿里/腾讯/豆瓣，每个源单独设超时），装完校验 import 后继续。已装则直接跳过，无重复开销。这套逻辑写在 Skill 内部，因此对任何 Agent、任何安装方式都生效——不需要在"安装 Skill"时做任何额外操作。`scripts/setup_deps.py` 仅作为**可选**的显式预装入口（离线准备/CI 用）。受管控机器可设 `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` 关闭自动安装（此时缺依赖会给出清晰指引而非崩溃）。
 
-## Workflow: Generate a Mind Map in 3 Steps
+## 使用流程：三步生成思维导图
 
-**Install the Skill → Install the Markdown converter → Import the Markdown into XMind.**
+**安装 Skill → 让 Skill 拆书生成 Markdown（依赖自动装好）→ 把 Markdown 导入 XMind / 或渲染成图片和 PDF。**
 
-### Step 1: Install the Skill
+### 第 1 步：安装 Skill
 
-This repo follows the Agent Skills standard and can be loaded by WorkBuddy, Claude Code, Cursor, Codex, and others.
+本仓库遵循 Agent Skills 标准，可直接被 WorkBuddy、Claude Code、Cursor、Codex 等助手加载。
 
-**WorkBuddy**: clone into the user-level skills directory.
+**WorkBuddy**：克隆到用户级技能目录。
 
 ```bash
 git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
 ```
 
-On Windows this is `C:\Users\<your-username>\.workbuddy\skills\book-to-mindmap`.
+在 Windows 上对应 `C:\Users\<你的用户名>\.workbuddy\skills\book-to-mindmap`。
 
-**Claude Code / Cursor / Codex**: clone into their respective skills directories.
+**Claude Code / Cursor / Codex**：克隆到各自的技能目录。
 
 ```bash
 git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
 ```
 
-Alternatively, just place `SKILL.md` and `scripts/` under `.claude/skills/book-to-mindmap` or `.workbuddy/skills/book-to-mindmap` in your project — it will be picked up automatically.
+也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
 
-### Step 2: Dependencies (normally nothing to do — auto-installed at runtime)
+### 第 2 步：依赖（通常无需操作，运行时自动装）
 
-The chunking/rendering scripts rely on `markitdown`, `pillow`, and `pypdfium2`, but on **first run `ensure_deps.py` installs any missing ones automatically** — just run the script, no manual command needed:
+拆书/渲染脚本依赖 `markitdown`、`pillow`、`pypdfium2`，但它们会在**首次运行时由 `ensure_deps.py` 自动安装**，无需你手动执行任何命令。直接跑脚本即可，缺什么装什么，不会报错：
 
 ```bash
-python scripts/split_book.py "<book>"
+python scripts/split_book.py "<书文件>"
 python scripts/render_mindmap.py chapters/ --format all --merge
 ```
 
-For an **explicit pre-install** (offline prep / CI), run once:
+如需**显式预装**（离线准备 / CI / 想提前装好），可运行一次：
 
 ```bash
-python scripts/setup_deps.py          # install all deps via fallback sources
-python scripts/setup_deps.py --check  # verify only
+python scripts/setup_deps.py          # 按多源回退安装全部依赖
+python scripts/setup_deps.py --check  # 只校验，不安装
 ```
 
-With multiple Python versions, use the absolute interpreter path so install and runtime share one environment: `"/absolute/path/to/python.exe" scripts/setup_deps.py`.
+多 Python 环境下用绝对路径，确保安装与运行是同一解释器：`"/absolute/path/to/python.exe" scripts/setup_deps.py`。
 
-> Note: this **requires a Python environment** (see Prerequisites). If you use an AI assistant like WorkBuddy that can read ebooks directly, the assistant parses the file itself and you can skip Python / pip entirely; only the local script route needs it (and dependencies auto-install there too).
+> 说明：这一步**以 Python 环境为前提**（见「前置条件」）。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip 都可以跳过；只有走本地脚本路线时才需要（且依赖会自动装）。
 
-### Step 3: Import the Markdown into XMind
+### 第 3 步：把 Markdown 导入 XMind
 
-Let the Skill process the ebook and produce a clean `.md` file (see Usage Examples below). Then import it into XMind:
+让 Skill 处理电子书，生成一份纯净的 `.md` 文件（见下方“使用示例”）。然后在 XMind 中导入：
 
-**File → Import → Markdown**, select the generated `.md` file, and the mind map is created automatically.
+**文件 → 导入 → Markdown**，选择生成的 `.md` 文件，即可自动生成思维导图。
 
-Before importing:
-* Install **XMind** (desktop client);
-* Ensure the output is a well-formed `.md` (only `#` headings and `-` lists, no tables, HTML, or horizontal rules) — this Skill's output already meets that requirement.
+导入前请准备：
+* 安装 **XMind**（桌面客户端）；
+* 产出文件是符合规范的 `.md`（只用 `#` 标题和 `-` 列表，不含表格、HTML 或分割线）——本 Skill 的输出已满足该要求。
 
-### (Optional) Manual Local Chunking
+### （可选）本地手动切块
 
-If you want to split the ebook into uniform text chunks first and feed them to a web-based AI in batches:
+如果你想先把电子书切成均匀文本块，再分批喂给网页版 AI：
 
 ```bash
 python scripts/split_book.py "path/to/book.epub" --chunk-size 15000 --out-dir chunks
 ```
 
-This produces `chunks/00_full_raw.md` plus `chunks/part_01.txt`, `part_02.txt`, etc., split at roughly 15,000 characters.
+运行后会生成 `chunks/00_full_raw.md` 以及按 1.5 万字自动切分的 `chunks/part_01.txt`、`part_02.txt` 等文件。
 
-## Usage Examples
+## 使用示例
 
-In a Skill-enabled AI assistant, upload the book or specify its file path:
+在支持 Skill 的 AI 助手中直接上传书籍或指定文件路径：
 
-* **Global overview**:
-  > Use `book-to-mindmap` to turn this book into a Markdown mind map for a **global overview**.
-* **Actionable SOP**:
-  > Use `book-to-mindmap` to extract an **actionable SOP** from this book, output a clean `.md` file, and start every action node with a verb.
-* **Content breakdown**:
-  > Use `book-to-mindmap` to make a mind map for a book review / video script, keeping the core cases and quotes.
+* **全局概览模式**：
+  > 用 `book-to-mindmap` 把这本书转成一份用于**建立全局地图**的 Markdown 思维导图文件。
+* **实操落地模式**：
+  > 用 `book-to-mindmap` 提取这本书的**实操 SOP**，输出纯净 `.md` 文件，动作节点全部用动词开头。
+* **内容拆解模式**：
+  > 用 `book-to-mindmap` 帮我做一份适合写书评/做视频讲稿的思维导图 Markdown，保留核心案例和金句。
 
-## Other Rendering Options
+## 其他渲染方式
 
-The Skill outputs clean `.md` files, which besides XMind can also be used with:
+本 Skill 的产物是纯净 `.md` 文件，除 XMind 外还可以：
 
-* **Markmap** one-click rendering (export to SVG / PNG):
+* **Markmap 一键出图**（支持导出 SVG / PNG）：
   ```bash
-  npx markmap-cli book_mindmap.md
+  npx markmap-cli 书名_思维导图.md
   ```
-* **MindNode**: choose "Import -> Markdown" to generate the map directly;
-* **Obsidian**: preview inside your vault with the Enhancing Mindmap or Markmap plugin.
+* **MindNode**：选择「导入 -> Markdown」直接生成导图；
+* **Obsidian**：配合 Enhancing Mindmap 或 Markmap 插件直接在笔记库内预览。
 
 ## License
 
