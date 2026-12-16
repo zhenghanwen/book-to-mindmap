@@ -1,5 +1,7 @@
 # Third-party dependencies for book-to-mindmap.
-# Install at skill setup time, not on first run:
-#   "<absolute-python>" -m pip install -r requirements.txt
-markitdown>=0.1.0
+# Normally NOT installed manually: scripts self-heal at runtime via ensure_deps.py,
+# which auto-installs any missing dependency using the running interpreter.
+# For an explicit pre-install (e.g. offline prep), run: python scripts/setup_deps.py
+markitdown[pdf]>=0.1.0
 pillow>=10.0.0
+pypdfium2>=4.0.0

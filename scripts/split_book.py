@@ -2,27 +2,19 @@ import argparse
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ensure_deps import ensure, is_available  # noqa: E402
+
 
 def check_dependency() -> None:
-    """Fail fast with an actionable fix command instead of crashing at import."""
-    try:
-        from markitdown import MarkItDown  # noqa: F401
-    except ImportError:
-        req = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt")
-        setup = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup_deps.py")
-        py = sys.executable
-        print("ERROR: dependency 'markitdown' is missing in the current Python environment.", file=sys.stderr)
-        print(f"  Interpreter in use: {py} ({sys.version.split()[0]})", file=sys.stderr)
-        print("  Fix it by running ONE of these commands:", file=sys.stderr)
-        print(f'    1) "{py}" "{setup}"', file=sys.stderr)
-        print(f'    2) "{py}" -m pip install -r "{req}" -i https://pypi.org/simple', file=sys.stderr)
-        print("  Using the absolute interpreter path avoids installing into the wrong Python.", file=sys.stderr)
-        sys.exit(2)
+    """Self-healing: auto-install markitdown + pypdfium2 if missing, never crash."""
+    ensure("markitdown")
+    ensure("pypdfium2")
 
 
 def book_to_chunks(file_path: str, chunk_size: int = 15000, out_dir: str = "chunks") -> None:
     check_dependency()
-    from markitdown import MarkItDown
+    from markitdown import MarkItDown  # noqa: E402
 
     md = MarkItDown()
     result = md.convert(file_path)
@@ -61,7 +53,7 @@ if __name__ == "__main__":
 
     if args.check:
         check_dependency()
-        print("OK: markitdown is available.")
+        print("OK: markitdown and pypdfium2 are available (auto-installed if missing).")
         sys.exit(0)
 
     if not args.file_path:

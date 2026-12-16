@@ -47,12 +47,12 @@ import math
 import os
 import sys
 
-try:
-    from PIL import Image, ImageDraw, ImageFont
-except ImportError:
-    print("ERROR: Pillow is required. Install with:", file=sys.stderr)
-    print(f'  "{sys.executable}" -m pip install pillow', file=sys.stderr)
-    sys.exit(2)
+# Self-healing dependency: auto-install Pillow if missing (never crash on import).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ensure_deps import ensure  # noqa: E402
+
+ensure("pillow")
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 
 # ---------------------------------------------------------------------------

@@ -26,13 +26,14 @@ book-to-mindmap/
 ├── README.md                # English documentation
 ├── README-ZH.md             # Chinese documentation
 ├── SKILL.md                 # Core Agent Skill spec and two-pass extraction instructions
-├── requirements.txt         # Pinned third-party dependencies (markitdown + pillow)
+├── requirements.txt         # Third-party deps (markitdown + pillow + pypdfium2)
 ├── LICENSE                  # MIT License
 ├── .gitignore               # Ignore logs, intermediate files, and generated output
 └── scripts/
+    ├── ensure_deps.py       # Runtime dependency self-healing: auto-install missing deps (core)
     ├── split_book.py        # EPUB/PDF parsing and chunking via markitdown
-    ├── render_mindmap.py    # Render .md to PNG/PDF in XMind-like style (Pillow only)
-    └── setup_deps.py        # Setup-time dependency installer/verifier with source fallback
+    ├── render_mindmap.py    # Render .md to PNG/PDF in XMind-like style
+    └── setup_deps.py        # Optional explicit pre-install/verify with source fallback
 ```
 
 ## Rendering to images or PDF
@@ -59,26 +60,16 @@ Python (with pip) → markitdown → split_book.py chunking → .md mind map →
 
 | Prerequisite | Details | When required |
 | :--- | :--- | :--- |
-| **Python 3 (3.10+ recommended, with pip)** | `markitdown` is a Python package installed via pip. Check "Add Python to PATH" during installation; pip comes bundled with Python | **Required for local route**; skippable with WorkBuddy |
-| **markitdown** (by Microsoft) | Document-to-Markdown tool; install with `pip install markitdown` | **Required for local route**; skippable with WorkBuddy |
+| **Python 3 (3.10+ recommended, with pip)** | Needed to run the scripts; `markitdown`/`pillow`/`pypdfium2` are auto-installed at runtime. Check "Add Python to PATH"; pip comes bundled | **Required for local route**; skippable with WorkBuddy |
+| **markitdown / pillow / pypdfium2** | Auto-installed at runtime by `scripts/ensure_deps.py`, no manual action needed | Auto-installed on script route; skippable with WorkBuddy |
 | **XMind desktop client** | For importing `.md` into a mind map (or use Markmap / MindNode / Obsidian instead) | Required for both routes |
 | **An AI assistant** | One of WorkBuddy / Claude Code / Cursor / Codex, to load the Skill and process the book | Required |
 
-Identify which Python you are using — many machines have more than one, and a bare `pip install` may target a different interpreter:
-
-```bash
-python --version
-python -c "import sys; print(sys.executable)"
-python -m pip --version
-```
-
-Always install with `<absolute-python> -m pip`, never bare `pip`, so the package lands in the same environment that runs the script.
-
 > Which route to take:
-> * **Route A (recommended, WorkBuddy)**: The assistant reads the ebook directly — no Python / pip / markitdown needed. Install the Skill, prepare XMind, and you are done.
-> * **Route B (local chunking)**: Install Python → run `scripts/setup_deps.py` (installs and verifies dependencies at setup time) → run `scripts/split_book.py`. Only this route needs the Python environment above.
+> * **Route A (recommended, WorkBuddy)**: The assistant reads the ebook directly — no Python / pip needed. Install the Skill, prepare XMind, and you are done.
+> * **Route B (local chunking)**: Install Python → just run `scripts/split_book.py` or `scripts/render_mindmap.py`; missing dependencies are **auto-installed** on first use and the script continues — no errors.
 
-**How dependency installation works.** Dependencies are provisioned at **setup time**, not discovered on first run. `scripts/setup_deps.py` resolves the current interpreter, installs `requirements.txt` through a source-fallback chain (PyPI official first, then Aliyun / Tencent / Douban with per-source timeouts), and verifies the import. PyPI official is first because mirrors may lag — Tsinghua, for example, can return `no matching distribution` for `markitdown`. If a dependency is missing at runtime, `split_book.py` fails fast with a ready-to-copy fix command using the absolute interpreter path rather than crashing on `import`.
+**Dependencies are self-healing (never a missing-dependency error).** `scripts/ensure_deps.py` checks each dependency at runtime and, if missing, auto-installs it via the **same interpreter that runs the script** (`sys.executable -m pip`) through a multi-source fallback chain (PyPI official first, then Aliyun / Tencent / Douban with per-source timeouts), then verifies the import. A present dependency is a no-op. This logic lives inside the Skill, so it works for every Agent and install method — nothing extra is needed at "skill install" time. `scripts/setup_deps.py` is an **optional** explicit pre-install entry point (offline prep / CI). On controlled machines set `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` to disable auto-install (a clear error is then raised instead of a crash).
 
 ## Workflow: Generate a Mind Map in 3 Steps
 
@@ -104,27 +95,25 @@ git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/bo
 
 Alternatively, just place `SKILL.md` and `scripts/` under `.claude/skills/book-to-mindmap` or `.workbuddy/skills/book-to-mindmap` in your project — it will be picked up automatically.
 
-### Step 2: Install and Verify Dependencies (setup time)
+### Step 2: Dependencies (normally nothing to do — auto-installed at runtime)
 
-The chunking script `scripts/split_book.py` relies on Microsoft's `markitdown`. Install and verify it once at setup time:
-
-```bash
-python scripts/setup_deps.py
-```
-
-This installs `requirements.txt` through fallback sources and checks the import. To verify only, without installing:
+The chunking/rendering scripts rely on `markitdown`, `pillow`, and `pypdfium2`, but on **first run `ensure_deps.py` installs any missing ones automatically** — just run the script, no manual command needed:
 
 ```bash
-python scripts/setup_deps.py --check
+python scripts/split_book.py "<book>"
+python scripts/render_mindmap.py chapters/ --format all --merge
 ```
 
-If several Python versions are installed, use the absolute path of the interpreter you intend to run with, so setup and runtime use the same environment:
+For an **explicit pre-install** (offline prep / CI), run once:
 
 ```bash
-"/absolute/path/to/python.exe" scripts/setup_deps.py
+python scripts/setup_deps.py          # install all deps via fallback sources
+python scripts/setup_deps.py --check  # verify only
 ```
 
-> Note: this step **requires a Python environment** (see Prerequisites above). If you use an AI assistant like WorkBuddy that can read ebooks directly, the assistant parses the file itself and you can skip Python / pip / markitdown entirely. You only need them for local chunking.
+With multiple Python versions, use the absolute interpreter path so install and runtime share one environment: `"/absolute/path/to/python.exe" scripts/setup_deps.py`.
+
+> Note: this **requires a Python environment** (see Prerequisites). If you use an AI assistant like WorkBuddy that can read ebooks directly, the assistant parses the file itself and you can skip Python / pip entirely; only the local script route needs it (and dependencies auto-install there too).
 
 ### Step 3: Import the Markdown into XMind
 

@@ -26,13 +26,14 @@ book-to-mindmap/
 ├── README.md                # 英文说明文档
 ├── README-ZH.md             # 中文说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
-├── requirements.txt         # 第三方依赖声明（markitdown + pillow）
+├── requirements.txt         # 第三方依赖声明（markitdown + pillow + pypdfium2）
 ├── LICENSE                  # MIT 许可证
 ├── .gitignore               # 忽略日志、中间产物与生成物
 └── scripts/
+    ├── ensure_deps.py       # 运行时依赖自愈：缺失即自动安装并校验（核心）
     ├── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
-    ├── render_mindmap.py    # 把 .md 渲染为 PNG / PDF（XMind 经典样式，仅需 Pillow）
-    └── setup_deps.py        # 安装阶段依赖安装/自检脚本（多源回退）
+    ├── render_mindmap.py    # 把 .md 渲染为 PNG / PDF（XMind 经典样式）
+    └── setup_deps.py        # 可选的显式预装/自检脚本（多源回退）
 ```
 
 ## 输出格式与渲染
@@ -65,30 +66,20 @@ Python（含 pip） → markitdown → split_book.py 切块 → .md 思维导图
 
 | 前置条件 | 说明 | 什么时候必需 |
 | :--- | :--- | :--- |
-| **Python 3（建议 3.10+，含 pip）** | `markitdown` 是 Python 包，必须用 pip 安装。安装 Python 时勾选 “Add Python to PATH”，pip 会随 Python 一起装好 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
-| **markitdown**（微软出品） | 文档转 Markdown 工具，由 `scripts/setup_deps.py` 在安装阶段自动安装并校验 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **Python 3（建议 3.10+，含 pip）** | 脚本运行依赖它；`markitdown`/`pillow`/`pypdfium2` 会在运行时按需自动安装 | **本地路线必需**；用 WorkBuddy 直接拆书可跳过 |
+| **markitdown / pillow / pypdfium2** | 三个 Python 包由 `scripts/ensure_deps.py` 在**运行时自动安装**，无需手动操作 | 脚本路线会自动装；用 WorkBuddy 直接拆书可跳过 |
 | **XMind 桌面客户端** | 用于把 `.md` 导入成思维导图（也可用 Markmap / MindNode / Obsidian 替代） | 两种路线都需要 |
 | **AI 助手** | WorkBuddy / Claude Code / Cursor / Codex 之一，用于加载本 Skill 并拆书 | 必需 |
 
-**先确认当前用的是哪个 Python**——很多机器上有两套 Python，裸写 `pip install` 可能装进另一个环境，导致"装了却用不上"：
-
-```bash
-python --version
-python -c "import sys; print(sys.executable)"
-python -m pip --version
-```
-
-安装时一律用 `<Python 绝对路径> -m pip`，不要用裸 `pip`，这样能保证包装进运行脚本的同一个环境。
-
 > 两条路线怎么选：
-> * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip / markitdown，装好 Skill 就能拆书，只需准备 XMind。
-> * **路线 B（本地手动切块）**：先装 Python → 运行 `scripts/setup_deps.py`（在安装阶段装好依赖并自检）→ 运行 `scripts/split_book.py` 切块。这条路才需要上面表格里的 Python 环境。
+> * **路线 A（推荐，WorkBuddy）**：助手能直接读取电子书，无需 Python / pip，装好 Skill 就能拆书，只需准备 XMind。
+> * **路线 B（本地手动切块）**：装好 Python → 直接运行 `scripts/split_book.py` 或 `scripts/render_mindmap.py`，缺的依赖会**自动安装**并继续，不会报错。
 
-**依赖是怎么装的**：第三方依赖在**安装阶段**一次性装好，而不是首次运行时才报缺失。`scripts/setup_deps.py` 会解析当前解释器、按源回退链安装 `requirements.txt`（官方源优先，其次阿里/腾讯/豆瓣，每个源单独设超时），并校验 import 是否成功。官方源放首位是因为镜像可能不同步——例如清华源曾对 `markitdown` 返回 `no matching distribution`。若运行时仍缺依赖，`split_book.py` 会快速失败并打印一条带解释器绝对路径、可直接复制的修复命令，而不是崩在 `import`。
+**依赖是自愈的（不会报缺依赖错误）**：`scripts/ensure_deps.py` 在脚本运行时检测依赖，缺失就用**运行脚本的同一个 Python 解释器**（`sys.executable -m pip`）按多源回退链自动安装（官方源优先，其次阿里/腾讯/豆瓣，每个源单独设超时），装完校验 import 后继续。已装则直接跳过，无重复开销。这套逻辑写在 Skill 内部，因此对任何 Agent、任何安装方式都生效——不需要在"安装 Skill"时做任何额外操作。`scripts/setup_deps.py` 仅作为**可选**的显式预装入口（离线准备/CI 用）。受管控机器可设 `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` 关闭自动安装（此时缺依赖会给出清晰指引而非崩溃）。
 
 ## 使用流程：三步生成思维导图
 
-**安装 Skill → 安装微软转 Markdown 工具 → 把 Markdown 导入 XMind。**
+**安装 Skill → 让 Skill 拆书生成 Markdown（依赖自动装好）→ 把 Markdown 导入 XMind / 或渲染成图片和 PDF。**
 
 ### 第 1 步：安装 Skill
 
@@ -110,27 +101,25 @@ git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/bo
 
 也可以只把 `SKILL.md` 与 `scripts/` 目录放到当前项目的 `.claude/skills/book-to-mindmap` 或 `.workbuddy/skills/book-to-mindmap` 下，即可自动生效。
 
-### 第 2 步：安装并校验依赖（安装阶段）
+### 第 2 步：依赖（通常无需操作，运行时自动装）
 
-拆书脚本 `scripts/split_book.py` 依赖微软的 `markitdown`。安装阶段一次性装好并校验：
-
-```bash
-python scripts/setup_deps.py
-```
-
-该脚本会按多源回退安装 `requirements.txt` 并检查 import。若只想校验、不安装：
+拆书/渲染脚本依赖 `markitdown`、`pillow`、`pypdfium2`，但它们会在**首次运行时由 `ensure_deps.py` 自动安装**，无需你手动执行任何命令。直接跑脚本即可，缺什么装什么，不会报错：
 
 ```bash
-python scripts/setup_deps.py --check
+python scripts/split_book.py "<书文件>"
+python scripts/render_mindmap.py chapters/ --format all --merge
 ```
 
-如果机器上有多个 Python 版本，用你打算运行脚本的那个解释器的绝对路径，确保安装与运行用的是同一个环境：
+如需**显式预装**（离线准备 / CI / 想提前装好），可运行一次：
 
 ```bash
-"/absolute/path/to/python.exe" scripts/setup_deps.py
+python scripts/setup_deps.py          # 按多源回退安装全部依赖
+python scripts/setup_deps.py --check  # 只校验，不安装
 ```
 
-> 说明：这一步**以 Python 环境为前提**（见上方「前置条件」）——`markitdown` 是 Python 包，靠 pip 安装。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip / markitdown 都可以跳过；只有当你想在本地手动切块时才需要。
+多 Python 环境下用绝对路径，确保安装与运行是同一解释器：`"/absolute/path/to/python.exe" scripts/setup_deps.py`。
+
+> 说明：这一步**以 Python 环境为前提**（见「前置条件」）。如果用 WorkBuddy 这类能直接读取电子书的 AI 助手，助手会自行解析文件，Python / pip 都可以跳过；只有走本地脚本路线时才需要（且依赖会自动装）。
 
 ### 第 3 步：把 Markdown 导入 XMind
 

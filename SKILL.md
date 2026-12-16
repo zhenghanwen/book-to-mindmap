@@ -12,15 +12,21 @@ Turn a book into a high-signal mind map and deliver it in the format the user wa
 - Produce a structured book breakdown, reading framework, or actionable SOP.
 - Deliver the result as Markdown (for XMind/Markmap/MindNode/Obsidian), as images, or as a PDF (single chapter or a merged book).
 
-## Setup (do once, before first use)
+## Dependencies (self-healing — no manual setup needed)
 
-Dependencies are installed at setup time, not on first run. In the skill directory:
+**You do NOT need to install anything before using this skill.** The three dependencies (`markitdown`, `pillow`, `pypdfium2`) are auto-installed at runtime by `scripts/ensure_deps.py` the first time a script needs them, using the exact Python interpreter that runs the script. A present dependency is a no-op, so there is no repeated cost. This is intentional: it works for every Agent and every install method, because the logic lives inside the skill, not in any host's install hook.
+
+- `split_book.py` calls `ensure("markitdown")` + `ensure("pypdfium2")` before parsing.
+- `render_mindmap.py` calls `ensure("pillow")` before rendering.
+
+Optional explicit pre-install (e.g. offline preparation, CI, or an air-gapped machine) — run once in the skill directory:
 
 ```bash
 python scripts/setup_deps.py
+python scripts/setup_deps.py --check   # verify only
 ```
 
-This resolves the current interpreter, installs `requirements.txt` through a source-fallback chain (PyPI official first), and verifies imports (`markitdown` + `pillow`). Confirm with `python scripts/setup_deps.py --check`. Use the same interpreter for setup and running scripts — an absolute path such as `"C:\path\to\python.exe" -m pip install -r requirements.txt` avoids installing into the wrong Python when several are present.
+Both use a multi-source fallback chain (PyPI official → Aliyun → Tencent → Douban) and the absolute interpreter path, so nothing lands in the wrong Python. **Never fail a task because of a missing dependency:** if an auto-install is blocked by policy, `ensure_deps.py` raises a clear actionable error. Set `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` to disable auto-install on a controlled machine (a clear error is then raised instead).
 
 ## Steps
 
@@ -63,7 +69,7 @@ text = "\n\n".join(f"[P{i+1}]\n" + doc[i].get_textpage().get_text_range()
 
 Then chunk the resulting text with the same 15000-char logic. Most scanned/text-layer PDFs work with this. (`pypdfium2` is installed as a `markitdown[pdf]` dependency; if absent, `pip install pypdfium2`.)
 
-Dependency provisioning happens at skill setup time, not first run. At runtime `split_book.py` only does a fast check and, if a dependency is missing, prints a ready-to-copy fix command instead of crashing. If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly section by section — Python/`markitdown` are then unnecessary.
+Dependencies are self-healing at runtime (see "Dependencies" above): `split_book.py` auto-installs `markitdown`/`pypdfium2` if missing, never crashing on an import. If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly section by section — Python/`markitdown` are then unnecessary.
 
 ### 3. Lock the Mind Map's Purpose
 
