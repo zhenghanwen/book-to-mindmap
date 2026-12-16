@@ -113,8 +113,8 @@ Regardless of the final format, produce clean `.md` file(s) first — they are t
 
 - **Whole-book scope**: ONE file `<book_title>_思维导图.md` containing the whole book's skeleton.
 - **Per-chapter scope**: a `chapters/` directory with ONE file per chapter, e.g. `chapters/第01章_组织学绪论.md`, `chapters/第02章_上皮组织.md`, ... Each has its own root and 3-7 branches. Also write a single combined `<book_title>_思维导图.md` if the user wants a global file.
-- Use strictly `#` headings and `-` bullet lists (plus `**bold**` only when needed). Avoid tables, code blocks, HTML tags, or `---` horizontal rules inside the output `.md`, as they break mind map parsers.
-- The renderer draws exactly 4 visual levels: root (`#`) → main branches (`###` or top `-`) → `-` → nested `-`, so keep hierarchy to 4 levels where possible.
+- Use `#` for the root title; nest branches with `##`/`###` headings or indented `-` bullets (both parse identically; `**bold**` markers are stripped). Avoid tables, code blocks, HTML tags, or `---` horizontal rules inside the output `.md`, as they break mind map parsers.
+- The renderer has 4 visual tiers: root (`#`) → main branches (solid colour) → children (pale tint) → leaves (plain text + thin connector); deeper levels render as leaves, so keep hierarchy to 4 levels where possible.
 
 ### 6. Render to the chosen format(s)
 

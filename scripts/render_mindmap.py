@@ -141,21 +141,48 @@ def text_w(draw, text, font):
 def parse_md(path):
     root = {"t": "", "c": []}
     stack = [(-1, root)]
+    heading_key = 0  # key of the most recent non-root heading
     with open(path, encoding="utf-8") as f:
         for line in f:
             s = line.rstrip("\n")
-            if s.startswith("# "):
-                root["t"] = s[2:].strip()
-            elif s.lstrip().startswith("- "):
-                ind = len(s) - len(s.lstrip())
-                node = {"t": s.strip()[2:].strip(), "c": []}
-                while len(stack) > 1 and stack[-1][0] >= ind:
+            stripped = s.strip()
+            if not stripped:
+                continue
+            # Headings: '#' is the root, '##'..'######' become branches.
+            if stripped.startswith("#"):
+                level = len(stripped) - len(stripped.lstrip("#"))
+                text = stripped[level:].strip().replace("**", "")
+                if level == 1 and not root["t"]:
+                    root["t"] = text
+                    heading_key = 0
+                    continue
+                node = {"t": text, "c": []}
+                key = level * 1000
+                while len(stack) > 1 and stack[-1][0] >= key:
                     stack.pop()
                 stack[-1][1]["c"].append(node)
-                stack.append((ind, node))
+                stack.append((key, node))
+                heading_key = key
+            elif stripped.startswith("- "):
+                ind = len(s) - len(s.lstrip())
+                node = {"t": stripped[2:].strip().replace("**", ""), "c": []}
+                key = heading_key + ind + 1
+                while len(stack) > 1 and stack[-1][0] >= key:
+                    stack.pop()
+                stack[-1][1]["c"].append(node)
+                stack.append((key, node))
     if not root["t"]:
         root["t"] = os.path.splitext(os.path.basename(path))[0]
     return root
+
+
+def _child_gap(d):
+    """Vertical gap between the children of a node at depth d.
+
+    One rule used by BOTH sub_h (space reservation) and place (drawing),
+    otherwise the drawn tree is taller/shorter than the computed canvas.
+    """
+    return GROUP_GAP if d <= 1 else NODE_GAP
 
 
 def _node_h(d):
@@ -165,7 +192,7 @@ def _node_h(d):
 def sub_h(node, d):
     base = _node_h(d)
     if node["c"]:
-        gap = NODE_GAP if d >= 2 else GROUP_GAP
+        gap = _child_gap(d)
         total = sum(sub_h(c, d + 1) for c in node["c"]) + gap * (len(node["c"]) - 1)
         return max(base, total)
     return base
@@ -191,10 +218,12 @@ def layout(root, scale=1.0):
     V = int(max(lh, rh) + 220)
     V = max(V, 680)
     CX, CY = 2000.0, V / 2.0
-    RW, RH = 260, 66
-    nodes, edges = [], []
-
     probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    # Root box must fit the title (long book titles used to spill out of the
+    # fixed 260px box and overlap the first branch).
+    title_w = text_w(probe, root["t"], load_font(20 * scale, bold=True)) / max(scale, 1e-6)
+    RW, RH = max(260, int(title_w + 100)), 66
+    nodes, edges = [], []
 
     def place(node, d, side, edge_x, yc, ci, parent):
         fs = {1: 16, 2: 13, 3: 12}.get(d, 12)
@@ -209,7 +238,7 @@ def layout(root, scale=1.0):
         edges.append((parent, idx, side))
         kids = node["c"]
         if kids:
-            gap = NODE_GAP if d >= 1 else GROUP_GAP
+            gap = _child_gap(d)
             total = sum(sub_h(k, d + 1) for k in kids) + gap * (len(kids) - 1)
             ky = yc - total / 2
             cedge = x + wdt + 62 if side == "R" else x - 62
@@ -264,8 +293,12 @@ def render(root, scale=2.0):
     W, H = int(L["W"] * scale), int(L["H"] * scale)
     img = Image.new("RGB", (W, H), (255, 255, 255))
     d = ImageDraw.Draw(img)
-    CX, CY = L["CX"] * scale, L["CY"] * scale
-    RW, RH = L["RW"] * scale, L["RH"] * scale
+    # NOTE: keep *logical* coordinates here; P() applies `scale` once.
+    # (Previously CX/CY/RW/RH were pre-multiplied by scale here and then
+    #  multiplied AGAIN inside P() for root edges, pushing every branch
+    #  connector's start point off-canvas -> huge arcs across the map.)
+    CX, CY = L["CX"], L["CY"]
+    RW, RH = L["RW"], L["RH"]
 
     def P(x, y):
         return (x * scale, y * scale)
@@ -317,13 +350,15 @@ def render(root, scale=2.0):
                 d.text((x1 - 6 * scale, cy), n["t"], font=font, fill=tc, anchor="rm")
 
     # Central topic: white box, blue border, blue "+" badge.
-    d.rounded_rectangle([CX - RW / 2, CY - RH / 2, CX + RW / 2, CY + RH / 2],
+    cx, cy = CX * scale, CY * scale
+    rw, rh = RW * scale, RH * scale
+    d.rounded_rectangle([cx - rw / 2, cy - rh / 2, cx + rw / 2, cy + rh / 2],
                         radius=12 * scale, fill=(255, 255, 255),
                         outline=_hex(CENTER), width=max(2, int(2.5 * scale)))
     r = 12 * scale
-    d.ellipse([CX - RW / 2 - r, CY - r, CX - RW / 2 + r, CY + r], fill=_hex(CENTER))
-    d.text((CX - RW / 2, CY), "+", font=load_font(14 * scale), fill=(255, 255, 255), anchor="mm")
-    d.text((CX, CY), L["title"], font=load_font(20 * scale, bold=True),
+    d.ellipse([cx - rw / 2 - r, cy - r, cx - rw / 2 + r, cy + r], fill=_hex(CENTER))
+    d.text((cx - rw / 2, cy), "+", font=load_font(14 * scale), fill=(255, 255, 255), anchor="mm")
+    d.text((cx, cy), L["title"], font=load_font(20 * scale, bold=True),
            fill=_hex(CENTER), anchor="mm")
     return img
 
