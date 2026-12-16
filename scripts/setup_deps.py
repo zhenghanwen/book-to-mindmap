@@ -33,7 +33,7 @@ SOURCES = [
 ]
 
 # (import module name, pip distribution name)
-MODULES = [("markitdown", "markitdown")]
+MODULES = [("markitdown", "markitdown"), ("PIL", "pillow")]
 
 
 def show_interpreter() -> None:

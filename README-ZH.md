@@ -2,9 +2,11 @@
 
 [English](README.md) | **中文**
 
-一个将整本电子书（PDF / EPUB / DOCX / TXT）提炼为**纯净思维导图 Markdown（`.md`）** 的 Agent Skill 工具包。
+一个将整本电子书（PDF / EPUB / DOCX / TXT）提炼为**思维导图** 的 Agent Skill 工具包，可按需要输出 **Markdown（`.md`）、图片（`.png`）、PDF（`.pdf`）** 三种格式（或全部）。
 
-它结合了微软开源的 [`markitdown`](https://github.com/microsoft/markitdown) 确定性拆书分块能力，以及**以终为始（Purpose-Driven）**的两步法 AI 提示词框架，解决传统 AI 读长书时“照搬目录、前深后浅、节点文字过长”的痛点，输出可直接导入 **XMind、Markmap、MindNode、Obsidian** 的标准大纲文件。
+它结合了微软开源的 [`markitdown`](https://github.com/microsoft/markitdown) 确定性拆书分块能力，以及**以终为始（Purpose-Driven）**的两步法 AI 提示词框架，解决传统 AI 读长书时“照搬目录、前深后浅、节点文字过长”的痛点。Markdown 输出可直接导入 **XMind、Markmap、MindNode、Obsidian**；图片/PDF 输出采用经过校准的 **XMind 经典样式**（低饱和配色、四层节点、线条渐细、左右视觉重量平衡），可直接翻阅或打印。
+
+> 使用时，Skill 会先问你两个问题：① **范围**——整本书做成一张思维导图，还是每一章各做一张？② **格式**——md / png / pdf 可多选（或全部）。范围决定输出 1 张还是 N 张导图。
 
 ## 为什么做这个 Skill？
 
@@ -24,13 +26,34 @@ book-to-mindmap/
 ├── README.md                # 英文说明文档
 ├── README-ZH.md             # 中文说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
-├── requirements.txt         # 第三方依赖声明（markitdown）
+├── requirements.txt         # 第三方依赖声明（markitdown + pillow）
 ├── LICENSE                  # MIT 许可证
 ├── .gitignore               # 忽略日志、中间产物与生成物
 └── scripts/
     ├── split_book.py        # 基于 markitdown 的电子书解析与自动分块脚本
+    ├── render_mindmap.py    # 把 .md 渲染为 PNG / PDF（XMind 经典样式，仅需 Pillow）
     └── setup_deps.py        # 安装阶段依赖安装/自检脚本（多源回退）
 ```
+
+## 输出格式与渲染
+
+生成 Markdown 后，可用 `scripts/render_mindmap.py` 渲染成图片或 PDF（样式固定为 XMind 经典风格，无需浏览器）：
+
+```bash
+# 单章 -> PNG
+python scripts/render_mindmap.py chapters/第01章.md --format png --out-dir out_png
+
+# 整本书目录 -> PNG + PDF + 合并成一本 PDF
+python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
+```
+
+`--format` **支持多选**：可同时传 `md png pdf` 中的任意组合（空格或逗号分隔均可，如 `--format md png` 或 `--format md,png`），`all` 是三者全选的简写；`--scale` 控制 PNG 清晰度（默认 2）；`--dpi` 控制 PDF 分辨率（默认 150）；`--merge` 将所有页面等比居中合并为一个多页 PDF。
+
+**范围选择（Skill 会先询问）：**
+- **整本一张图**：全书写进一个 `<书名>_思维导图.md`，根结点是书名、各章作为分支，渲染出 1 张 PNG / 1 个 PDF。适合快速建立全局框架。
+- **每章一张图**：每章各自一个 `# 第N章 章名` 的 `.md`（放在 `chapters/` 目录），渲染出 N 张 PNG / N 个 PDF，加 `--merge` 可再合成一本。适合教材与深度复习。
+
+渲染样式四层规则：①中心主题白底蓝框＋蓝色圆标；②主干低饱和彩色实心＋白字；③子项浅色底＋深色字；④末梢无背景、仅连线＋文字。配色只编码"属于哪条分支"，线条随层级渐细渐淡，主干按子树重量左右平衡分布。
 
 ## 前置条件
 

@@ -1,15 +1,16 @@
 ---
 name: book-to-mindmap
-description: Convert a book, PDF, EPUB, or long reading material into a clean, mind-map-ready Markdown (.md) file using Microsoft markitdown for parsing and purpose-driven two-pass extraction. Use when the user asks to turn a book into Markdown, generate a book mind map (思维导图), extract a book's knowledge framework, or prepare a book outline for XMind, Markmap, MindNode, or Obsidian.
+description: Convert a book, PDF, EPUB, or long reading material into a mind map, delivered as Markdown (.md), PNG images, and/or PDF. Use when the user asks to turn a book into a mind map (思维导图), generate a book knowledge framework, extract an outline for XMind/Markmap/MindNode/Obsidian, or produce image/PDF mind maps from reading material.
 ---
 # Book to Mindmap
 
-Convert a book into a pure, high-signal `.md` mind map file by pairing deterministic parsing (`markitdown`) with purpose-driven, two-pass AI restructuring.
+Turn a book into a high-signal mind map and deliver it in the format the user wants: **Markdown**, **PNG images**, **PDF**, or all of them. Parsing is deterministic (`markitdown`, or `pypdfium2` for very large PDFs), restructuring is purpose-driven (two-pass extraction), and rendering uses a fixed, polished XMind-like style.
 
 ## When to Use
 
-- The user wants to turn an uploaded book (PDF, EPUB, DOCX, TXT) or a known book title into a mind-map-ready Markdown file.
-- The user wants a structured book breakdown, reading framework, or actionable SOP ready for XMind, Markmap, MindNode, or Obsidian.
+- Turn an uploaded book (PDF, EPUB, DOCX, TXT) or a known book title into a mind map.
+- Produce a structured book breakdown, reading framework, or actionable SOP.
+- Deliver the result as Markdown (for XMind/Markmap/MindNode/Obsidian), as images, or as a PDF (single chapter or a merged book).
 
 ## Setup (do once, before first use)
 
@@ -19,23 +20,52 @@ Dependencies are installed at setup time, not on first run. In the skill directo
 python scripts/setup_deps.py
 ```
 
-This resolves the current interpreter, installs `requirements.txt` through a source-fallback chain (PyPI official first), and verifies imports. Confirm with `python scripts/setup_deps.py --check`. Use the same interpreter for setup and running scripts — an absolute path such as `"C:\path\to\python.exe" -m pip install -r requirements.txt` avoids installing into the wrong Python when several are present.
+This resolves the current interpreter, installs `requirements.txt` through a source-fallback chain (PyPI official first), and verifies imports (`markitdown` + `pillow`). Confirm with `python scripts/setup_deps.py --check`. Use the same interpreter for setup and running scripts — an absolute path such as `"C:\path\to\python.exe" -m pip install -r requirements.txt` avoids installing into the wrong Python when several are present.
 
 ## Steps
 
-### 1. Parse and Chunk the Book with `markitdown`
+### 1. Ask the user two upfront questions (before doing any work)
 
-When given a local book file (PDF, EPUB, DOCX, TXT), run `scripts/split_book.py` to convert the book via Microsoft `markitdown` and split it into uniform chunks (`chunks/part_01.txt`, `part_02.txt`, ...).
+**Ask both questions before parsing or summarising. Do not silently assume.**
+
+**Question A — Scope: one map for the whole book, or one map per chapter?**
+
+- **Whole book (single map)** — ONE mind map rooted at the book title; chapters become Level-2/3 branches. Best for a global overview or a compact framework. Produces **1** Markdown file → 1 image / 1 PDF.
+- **Per chapter (map series)** — ONE mind map per chapter, each rooted at the chapter title (`# 第N章 章名`). Best for detailed study, a textbook, or reference material. Produces **N** Markdown files (one per chapter) → N images / N PDFs; with `--merge`, also one combined book PDF.
+
+Decide from the book: a short book with no clear chapters → whole book; a textbook or multi-chapter book → ask, and lean toward **per chapter** if the user wants detail, **whole book** if they want an overview. This choice determines the skeleton in Step 4 and the output layout in Steps 5–6 — so lock it first.
+
+**Question B — Output format(s) [multi-select]**
+
+- **Markdown (`.md`)** — clean, parser-ready text for XMind / Markmap / MindNode / Obsidian.
+- **Images (`.png`)** — one high-resolution PNG per mind map.
+- **PDF (`.pdf`)** — one single-page PDF per mind map, or one merged book PDF.
+- **All** — shorthand for Markdown + PNG + PDF.
+
+The user may pick any combination, e.g. "md + png" or "pdf + png" — pass all chosen formats to `--format` in one command (space- or comma-separated; see Step 6). If the user does not specify, propose **Markdown** as the default (cheapest to revise) and mention the other options. For a per-chapter scope, also ask whether they want individual chapter files, one merged book, or both (`--merge` covers "both").
+
+### 2. Parse and Chunk the Book
+
+When given a local book file (PDF, EPUB, DOCX, TXT), run `scripts/split_book.py` to convert the book via `markitdown` and split it into uniform chunks (`chunks/part_01.txt`, `part_02.txt`, ...).
 
 ```bash
 python scripts/split_book.py "<book_file_path>" --chunk-size 15000 --out-dir chunks
 ```
 
-**Dependency is provisioned at skill setup time, not on first run.** Third-party dependencies are pinned in `requirements.txt` and installed when the skill is set up, by running `scripts/setup_deps.py` (multi-source fallback + import verification). At runtime `split_book.py` only performs a fast check; if the dependency is missing or mismatched it prints a ready-to-copy fix command using the absolute interpreter path — e.g. `"<absolute-python>" -m pip install -r requirements.txt` — instead of crashing on `import`. Verify anytime with `"<absolute-python>" scripts/setup_deps.py --check`.
+**Large PDF fallback:** `markitdown` enforces a byte cap and fails on very large PDFs (e.g. 400 MB) with `ResourceLimitExceeded: PDF input byte limit exceeded`. For such files, skip `markitdown` and extract text directly with `pypdfium2`:
 
-If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly and process it section by section — Python/`markitdown` are then unnecessary, and Python's standard library (`zipfile` + `re` for EPUB) is always available as a fallback.
+```python
+import pypdfium2 as pdfium
+doc = pdfium.PdfDocument(path)
+text = "\n\n".join(f"[P{i+1}]\n" + doc[i].get_textpage().get_text_range()
+                   for i in range(len(doc)))
+```
 
-### 2. Lock the Mind Map's Purpose
+Then chunk the resulting text with the same 15000-char logic. Most scanned/text-layer PDFs work with this. (`pypdfium2` is installed as a `markitdown[pdf]` dependency; if absent, `pip install pypdfium2`.)
+
+Dependency provisioning happens at skill setup time, not first run. At runtime `split_book.py` only does a fast check and, if a dependency is missing, prints a ready-to-copy fix command instead of crashing. If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly section by section — Python/`markitdown` are then unnecessary.
+
+### 3. Lock the Mind Map's Purpose
 
 Before summarizing, determine what job the mind map serves, because purpose dictates what to keep, drop, and how to group nodes. If unspecified, ask briefly or pick the best fit:
 
@@ -44,23 +74,81 @@ Before summarizing, determine what job the mind map serves, because purpose dict
 - **Content Creation / Feynman Notes (二次创作与讲稿)**: Asymmetric depth. Expand counter-intuitive insights, classic cases, and quotes deeply while compressing filler chapters.
 - **Precision Knowledge Base (教材与专业体系)**: Preserve exact terminology, model elements, and concept comparisons.
 
-### 3. Two-Pass Extraction (Skeleton First, Then Chunks)
+### 4. Two-Pass Extraction (Skeleton First, Then Chunks)
 
 Never copy the book's marketing or literary table of contents mechanically.
 
-- **Pass 1 (Global Skeleton)**: Review the book overview or early chunks to define the Level 1 root (`# Book Title`) and 3-7 logical Level 2 branches (`## Branch`) aligned with the chosen purpose.
+- **Pass 1 (Global Skeleton)**: Depends on the scope chosen in Question A:
+  - **Whole-book scope**: review the overview/early chunks; set Level-1 root to `# Book Title`, define 3-7 logical Level-2 branches (`## Branch`) aligned with the purpose, and mount each chapter as a Level-3 node (`### 第N章 章名`). One skeleton for the entire book.
+  - **Per-chapter scope**: build a separate skeleton for EACH chapter — root `# 第N章 章名` (per-chapter book title may be added as a `- 归属：书名` line), 3-7 Level-2 branches from that chapter's sections, no cross-chapter content. Repeat for all chapters.
 - **Pass 2 (Chunk Population)**: Process each `part_XX.txt` sequentially and mount Level 3-5 child nodes under the fixed Level 2 branches:
   - Keep each leaf node concise (under 20 Chinese characters or 12 English words).
   - Put the core claim in the parent node and attach examples or quotes as child nodes prefixed with `[案例]` or `[金句]`.
   - Start SOP action nodes with concrete verbs.
+  - High-signal source for textbooks: each chapter's "本章小结" (summary) section;补读被图注截断的段落.
 
-### 4. Output a Pure Markdown File
+### 5. Write the Markdown file(s) (always)
 
-- Merge all branches into a single clean `.md` file (e.g., `<book_title>_思维导图.md`) and present it to the user.
+Regardless of the final format, produce clean `.md` file(s) first — they are the single source of truth for rendering and for user revision. The layout follows the scope from Question A:
+
+- **Whole-book scope**: ONE file `<book_title>_思维导图.md` containing the whole book's skeleton.
+- **Per-chapter scope**: a `chapters/` directory with ONE file per chapter, e.g. `chapters/第01章_组织学绪论.md`, `chapters/第02章_上皮组织.md`, ... Each has its own root and 3-7 branches. Also write a single combined `<book_title>_思维导图.md` if the user wants a global file.
 - Use strictly `#` headings and `-` bullet lists (plus `**bold**` only when needed). Avoid tables, code blocks, HTML tags, or `---` horizontal rules inside the output `.md`, as they break mind map parsers.
+- The renderer draws exactly 4 visual levels: root (`#`) → main branches (`###` or top `-`) → `-` → nested `-`, so keep hierarchy to 4 levels where possible.
+
+### 6. Render to the chosen format(s)
+
+Use `scripts/render_mindmap.py`. It renders with a fixed, polished XMind-like style (see "Rendering Style" below) and needs only Pillow — no browser required.
+
+Match the command to the scope from Question A:
+
+```bash
+# --- Whole-book scope: render the single global file ---
+python scripts/render_mindmap.py "<book_title>_思维导图.md" --format png pdf --out-dir out
+
+# --- Per-chapter scope: render one file / a whole directory ---
+# single chapter -> PNG / PDF
+python scripts/render_mindmap.py chapters/第01章_组织学绪论.md --format png --out-dir out_png
+python scripts/render_mindmap.py chapters/第01章_组织学绪论.md --format pdf --out-dir out_pdf
+
+# MULTIPLE formats in one command (space- or comma-separated)
+python scripts/render_mindmap.py chapters/ --format md png --out-dir out
+python scripts/render_mindmap.py chapters/ --format md,pdf --out-dir out
+
+# all chapter maps -> all three formats + one merged book PDF
+python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
+```
+
+Options:
+- `--format` is **multi-select**: pass one or more of `md png pdf`, or `all` (shorthand for all three). Both `--format md png` and `--format md,png` work. Default `pdf`. `md` only copies/normalises the source.
+- `--out-dir <dir>` output directory.
+- `--scale <float>` PNG render scale, default `2.0` (higher = sharper).
+- `--dpi <float>` PDF resolution, default `150`.
+- `--merge` combine all rendered pages into one book PDF (needs 2+ inputs).
+
+After rendering, **present the files** to the user with the file-preview tool. Optionally verify a PDF with `pypdfium2` (page count, text present) and render page 1 to an image to eyeball it.
+
+## Rendering Style (fixed, do not reinvent)
+
+The renderer hard-codes the "XMind classic" look validated against a reference image. Preserve it when editing:
+
+1. **Level 1 — central topic**: white rounded box, blue border, blue circular "+" badge on the left, blue bold title.
+2. **Level 2 — main branches**: low-saturation solid colour + white text. One hue per branch; left and right branches use a consistent colour order.
+3. **Level 3 — children**: pale tint background of the branch hue + dark text.
+4. **Level 4+ — leaves**: **no background**, only a thin connector and grey text (left-aligned on the right side, right-aligned on the left side, hugging the connector).
+
+Design rules baked in (from XMind's official guidance):
+
+- **Colour encodes membership only** — one hue per main branch shared by all descendants; never encode importance with colour. Palette is low-saturation, consistent-lightness red/orange/yellow/green/teal/blue/purple.
+- **Visual weight balance** — branches are split left/right by subtree height (greedy balance), not by count.
+- **Smooth Bezier curves**, with connectors getting thinner (`3.0 / 1.7 / 0.9 / 0.7 px`) and fainter (`0.95 / 0.50 / 0.42`) as depth increases.
+- **Whitespace rhythm** — tight within a group (`7 px`), generous between branches (`34 px`).
 
 ## Gotchas
 
 - **Table-of-contents trap**: Chapter titles often obscure the real logic. Always re-group content by the target mind map purpose.
 - **Front-heavy bias**: Long books summarized in one shot get detailed early chapters and vague endings. Always fix the Level 1-2 skeleton first, then fill chunk by chunk.
 - **Wall-of-text nodes**: Long sentences ruin mind map readability. Split dense ideas into a short parent node plus crisp child bullets.
+- **Large PDF**: use the `pypdfium2` fallback above; `markitdown` will hard-fail on the byte cap.
+- **Font for CJK**: the renderer auto-discovers a Chinese font (msyh/simhei on Windows, PingFang on macOS, Noto CJK/WQY on Linux). On an unfamiliar machine, install a CJK font or pass one via the font candidates in `render_mindmap.py`.
+- **Chromium/Edge printing** (only if choosing to rasterise an HTML instead of using `render_mindmap.py`): `--print-to-pdf` will NOT overwrite an existing PDF and will reuse a running instance — output to a fresh temp name with `--headless=new --user-data-dir=<unique>` then copy over.

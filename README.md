@@ -2,9 +2,11 @@
 
 **English** | [中文](README-ZH.md)
 
-An Agent Skill toolkit that distills an entire ebook (PDF / EPUB / DOCX / TXT) into a **clean, mind-map-ready Markdown (`.md`)** file.
+An Agent Skill toolkit that distills an entire ebook (PDF / EPUB / DOCX / TXT) into a **mind map**, deliverable as **Markdown (`.md`), PNG images, PDF, or all of them**.
 
-It combines Microsoft's open-source [`markitdown`](https://github.com/microsoft/markitdown) for deterministic parsing and chunking with a **purpose-driven, two-pass AI extraction framework**. It solves the common pitfalls of AI-generated mind maps — mechanically copied tables of contents, front-loaded detail, and overly long nodes — and produces a standard outline file that imports directly into **XMind, Markmap, MindNode, and Obsidian**.
+It combines Microsoft's open-source [`markitdown`](https://github.com/microsoft/markitdown) for deterministic parsing and chunking with a **purpose-driven, two-pass AI extraction framework**. It solves the common pitfalls of AI-generated mind maps — mechanically copied tables of contents, front-loaded detail, and overly long nodes — and produces a standard Markdown outline that imports directly into **XMind, Markmap, MindNode, and Obsidian**. Image/PDF output uses a calibrated **XMind-like style** (low-saturation palette, four visual levels, tapering connectors, left/right visual-weight balance), ready to read or print.
+
+> The Skill first asks two questions: (1) **Scope** — one mind map for the whole book, or one per chapter; (2) **Format(s)** — md / png / pdf, multi-select. Scope decides whether you get 1 map or N maps.
 
 ## Why This Skill?
 
@@ -24,13 +26,28 @@ book-to-mindmap/
 ├── README.md                # English documentation
 ├── README-ZH.md             # Chinese documentation
 ├── SKILL.md                 # Core Agent Skill spec and two-pass extraction instructions
-├── requirements.txt         # Pinned third-party dependencies (markitdown)
+├── requirements.txt         # Pinned third-party dependencies (markitdown + pillow)
 ├── LICENSE                  # MIT License
 ├── .gitignore               # Ignore logs, intermediate files, and generated output
 └── scripts/
     ├── split_book.py        # EPUB/PDF parsing and chunking via markitdown
+    ├── render_mindmap.py    # Render .md to PNG/PDF in XMind-like style (Pillow only)
     └── setup_deps.py        # Setup-time dependency installer/verifier with source fallback
 ```
+
+## Rendering to images or PDF
+
+After producing the Markdown, render it with `scripts/render_mindmap.py` (fixed XMind-like style, no browser needed):
+
+```bash
+python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
+```
+
+`--format` is **multi-select**: pass any combination of `md png pdf` (space- or comma-separated, e.g. `--format md png` or `--format md,png`), with `all` as shorthand for all three. `--scale` sets PNG sharpness (default 2); `--dpi` sets PDF resolution (default 150); `--merge` combines all pages into one book PDF.
+
+**Scope (asked by the Skill up front):**
+- **Whole book** — one `<book>_思维导图.md` rooted at the book title, chapters as branches → 1 PNG / 1 PDF. Best for a quick global framework.
+- **Per chapter** — one `.md` per chapter (`# 第N章 章名`) under `chapters/` → N PNGs / N PDFs; add `--merge` for one combined book. Best for textbooks and detailed study. The style has four fixed levels: (1) central topic in a white blue-bordered box with a "+" badge; (2) main branches as low-saturation solid colour + white text; (3) children as pale tint + dark text; (4) leaves with no background, only a thin connector and text. Colour encodes branch membership only, connectors taper with depth, and branches are balanced left/right by visual weight.
 
 ## Prerequisites
 
