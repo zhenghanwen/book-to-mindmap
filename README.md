@@ -15,15 +15,24 @@
 
 ### 1. 安装 Skill
 
-```bash
-# WorkBuddy
-git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
+把下面这句话发给你的 AI 助手（WorkBuddy / Claude Code / Cursor / Codex），它会帮你装好：
 
-# Claude Code / Cursor / Codex
-git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
+> 帮我安装这个 skill：https://github.com/zhenghanwen/book-to-mindmap
+
+装好后就能直接用，无需其他操作。
+
+<details>
+<summary>手动安装（可选）</summary>
+
+把仓库克隆到对应 skills 目录即可：
+
+```bash
+git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
 ```
 
-Windows 下 WorkBuddy 的路径为 `C:\Users\<用户名>\.workbuddy\skills\book-to-mindmap`。
+Claude Code / Cursor / Codex 用 `~/.claude/skills/book-to-mindmap`。Windows 下 WorkBuddy 路径为 `C:\Users\<用户名>\.workbuddy\skills\book-to-mindmap`。
+
+</details>
 
 ### 2. 让 Agent 生成思维导图
 

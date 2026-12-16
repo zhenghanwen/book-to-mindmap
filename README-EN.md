@@ -15,15 +15,24 @@
 
 ### 1. Install the Skill
 
-```bash
-# WorkBuddy
-git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
+Send this sentence to your AI assistant (WorkBuddy / Claude Code / Cursor / Codex) and it installs the skill for you:
 
-# Claude Code / Cursor / Codex
-git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.claude/skills/book-to-mindmap
+> Install this skill for me: https://github.com/zhenghanwen/book-to-mindmap
+
+That's it — you can use it right away.
+
+<details>
+<summary>Manual install (optional)</summary>
+
+Clone the repo into your skills directory:
+
+```bash
+git clone https://github.com/zhenghanwen/book-to-mindmap.git ~/.workbuddy/skills/book-to-mindmap
 ```
 
-On Windows the WorkBuddy path is `C:\Users\<user>\.workbuddy\skills\book-to-mindmap`.
+Use `~/.claude/skills/book-to-mindmap` for Claude Code / Cursor / Codex. On Windows the WorkBuddy path is `C:\Users\<user>\.workbuddy\skills\book-to-mindmap`.
+
+</details>
 
 ### 2. Ask the Agent for a mind map
 
