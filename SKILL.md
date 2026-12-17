@@ -72,7 +72,9 @@ When given a local book file (PDF, EPUB, DOCX, TXT), run `scripts/split_book.py`
 python scripts/split_book.py "<book_file_path>" --chunk-size 15000 --out-dir chunks
 ```
 
-**Large PDF fallback:** `markitdown` enforces a byte cap and fails on very large PDFs (e.g. 400 MB) with `ResourceLimitExceeded: PDF input byte limit exceeded`. For such files, skip `markitdown` and extract text directly with `pypdfium2`:
+**Large PDF fallback (automatic):** `markitdown` enforces a 128 MiB byte cap and fails on very large PDFs (e.g. 400 MB) with `ResourceLimitExceeded: PDF input byte limit exceeded`. `split_book.py` handles this for you: PDFs above `--max-markitdown-bytes` (default 120 MiB; pass `0` to disable) skip `markitdown`, and any PDF conversion failure (byte cap, character cap, parse error) also falls back — in both cases text is pulled page by page with `pypdfium2` (`[P1]`, `[P2]`, ... prefixed per page) and chunked by the same 15000-char logic. The chosen extractor is printed on completion (`extractor: markitdown|pypdfium2`).
+
+If you need to do it manually instead, the equivalent is:
 
 ```python
 import pypdfium2 as pdfium
@@ -81,7 +83,7 @@ text = "\n\n".join(f"[P{i+1}]\n" + doc[i].get_textpage().get_text_range()
                    for i in range(len(doc)))
 ```
 
-Then chunk the resulting text with the same 15000-char logic. Most scanned/text-layer PDFs work with this. (`pypdfium2` is installed as a `markitdown[pdf]` dependency; if absent, `pip install pypdfium2`.)
+Most scanned/text-layer PDFs work with this. (`pypdfium2` is installed as a `markitdown[pdf]` dependency; if absent, `pip install pypdfium2`.)
 
 Dependencies are self-healing at runtime (see "Dependencies" above): `split_book.py` auto-installs `markitdown`/`pypdfium2` if missing, never crashing on an import. If you skip local chunking entirely, an AI assistant with file-reading ability can parse the book directly section by section — Python/`markitdown` are then unnecessary.
 
