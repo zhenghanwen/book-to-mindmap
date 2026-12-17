@@ -13,7 +13,7 @@ examples_en:
   - Turn this book into one mind map per chapter as PNG and PDF
   - Build a global-overview mind map of this book as Markdown
   - Extract an actionable SOP from this book
-version: 1.0.0
+version: 1.1.0
 author: zhenghanwen
 ---
 # Book to Mindmap
