@@ -4,6 +4,20 @@
 
 当前版本：**v1.2.0**
 
+## [Unreleased]
+
+### 修复
+- **云电脑/容器导出的矢量 PDF 中文全部变成空心方块**：`_pdf_setup` 的 CID 兜底写成 `pdfmetrics.UnicodeCIDFont("STSong-Light")`，但该类实际位于 `reportlab.pdfbase.cidfonts`，`AttributeError` 被静默吞掉，兜底从未生效；云电脑上硬编码的 5 个字体路径又都不存在，最终 `fontname` 保持 `Helvetica`，所有中文被 reportlab 映射为 ZapfDingbats 方块且无任何警告。
+- 字体发现重写为「显式覆盖（`--font` / `BOOK_TO_MINDMAP_FONT`）→ 常见路径 → 递归扫描系统/用户字体目录（按 CJK 字体名匹配）→ Linux `fc-match sans:lang=zh-cn`」，覆盖非标准字体布局。
+- PDF 选字前校验字体可被 reportlab 解析（TrueType 轮廓，跳过 CFF/OTF）且包含中文字形；PDF 布局测宽改为使用同一份将嵌入的字体文件，避免测量字体与嵌入字体不一致导致文字溢出色块。
+- 找不到可用中文字体时：先尝试 `STSong-Light` 并打印警告；仍不可用则抛出明确错误拒绝生成，不再静默产出全是方块的 PDF。
+
+### 新增
+- `render_mindmap.py --font <path>` 参数与环境变量 `BOOK_TO_MINDMAP_FONT`，可指定渲染用 CJK `.ttf`/`.ttc`。
+- 字体解析顺序确认为「显式指定（`--font` / `BOOK_TO_MINDMAP_FONT`）→ 常见路径 → 递归扫描 → `fc-match` → 默认字体」：`--font` 路径不存在时不再直接报错退出，而是打印警告继续自动发现；PNG 测宽字体在指定路径失效时也会继续尝试自动发现，最后才落到 Pillow 默认字体。
+- 兜底中文字体改为**运行时按需下载**（不随技能包分发，保持 zip 很小）：系统找不到可用中文字体时，`render_mindmap.py` 自动把 Noto Sans SC Regular（SIL OFL 1.1，TrueType，约 10 MB）下载到用户缓存目录（Windows `%LOCALAPPDATA%\book-to-mindmap\fonts`、macOS `~/Library/Caches/book-to-mindmap/fonts`、Linux `~/.cache/book-to-mindmap/fonts`），校验后原子写入并复用；下载源通过 Google Fonts CSS 动态解析当前 TTF 地址并带静态 URL 兜底。支持 `--fetch-font` 预下载、`BOOK_TO_MINDMAP_NO_DOWNLOAD=1` 禁用下载；下载失败则继续降级到 STSong-Light / 默认字体。字体按 SIL OFL 1.1 许可（Noto Sans SC，© 2014-2021 Adobe，Reserved Font Name 'Source'），不随包分发。
+- macOS 字体候选补全：STHeiti Light、Supplemental 下的 `Arial Unicode.ttf`、`/Library/Fonts/Arial Unicode.ttf`、以及 macOS 15+ 的 `AssetsV2/com_apple_MobileAsset_Font*` 资产目录扫描（PingFang 在新系统中移到了这里）。PingFang/STHeiti 为 CFF 集合，PDF 会自动跳过并改用可嵌入的 Songti/Arial Unicode。
+
 ## [1.2.0] - 2026-12-17
 
 ### 新增

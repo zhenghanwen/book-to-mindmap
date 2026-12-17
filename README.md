@@ -72,6 +72,7 @@ python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
 
 在支持 Skill 的 AI 助手中上传书或指定文件路径，按目的选用以下模式：
 
+- **字体兜底**：系统找不到可用中文字体时，渲染器会自动把 Noto Sans SC（SIL OFL 1.1，约 10 MB）下载到用户缓存目录（下次直接复用）再渲染；字体不随技能包分发，保持 zip 体积很小。也可用 `--font` / `BOOK_TO_MINDMAP_FONT` 指定字体，或 `--fetch-font` 预先下载。
 - **建立全局地图**：`用 book-to-mindmap 把这本书转成建立全局地图的思维导图，输出矢量 PDF`
 - **提炼实操 SOP**：`用 book-to-mindmap 提取这本书的实操 SOP，输出纯净 Markdown`
 - **二次创作 / 讲稿**：`用 book-to-mindmap 做一份适合写书评的思维导图，保留核心案例和金句`

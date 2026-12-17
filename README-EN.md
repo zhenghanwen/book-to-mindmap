@@ -72,6 +72,7 @@ Dependencies (`markitdown`, `pillow`, `pypdfium2`, `reportlab`) auto-install on 
 
 Upload a book or give its path in any Skill-capable AI assistant, and pick a mode:
 
+- **Font fallback**: when no usable system CJK font is found, the renderer downloads Noto Sans SC (SIL OFL 1.1, ~10 MB) once into the user cache and uses it, so PDF/PNG never show tofu boxes without bloating the skill zip; override with `--font` / `BOOK_TO_MINDMAP_FONT`, or pre-fetch with `--fetch-font`.
 - **Global overview**: `Use book-to-mindmap to build a global-overview mind map of this book, as vector PDF`
 - **Actionable SOP**: `Use book-to-mindmap to extract this book's SOP as clean Markdown`
 - **Content creation**: `Use book-to-mindmap to build a mind map for a book review, keeping key cases and quotes`

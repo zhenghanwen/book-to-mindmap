@@ -53,6 +53,8 @@ import argparse
 import glob
 import math
 import os
+import re
+import subprocess
 import sys
 
 # Self-healing dependency: auto-install Pillow if missing (never crash on import).
@@ -97,39 +99,245 @@ def _blend_white(rgb, opacity):
 # Font discovery (cross-platform, prefers a CJK font)
 # ---------------------------------------------------------------------------
 _FONT_CACHE = {}
+_FONT_OVERRIDE = None  # --font / BOOK_TO_MINDMAP_FONT, set in main()
+_CJK_PROBE = "中文导图"
+# On-demand fallback CJK font (Noto Sans SC, SIL OFL 1.1, TrueType outlines so
+# reportlab can embed it). NOT bundled in the skill package (the zip must stay
+# tiny): downloaded lazily into the per-user cache only when no local CJK font
+# is usable, then reused on subsequent runs.
+_FALLBACK_FONT_NAME = "NotoSansSC-Regular.ttf"
+_FONT_CSS_URL = ("https://fonts.googleapis.com/css2?"
+                 "family=Noto+Sans+SC:wght@400&display=swap")
+_FONT_FALLBACK_URLS = (
+    "https://fonts.gstatic.com/s/notosanssc/v37/"
+    "k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYxNbPzS5HE.ttf",
+)
+_FONT_MIN_BYTES = 1_000_000  # reject empty / HTML / truncated responses
+_FONT_DOWNLOAD_FAILED = False
+# File-name hints for CJK fonts found by scanning font directories. Needed on
+# cloud/CI machines where fonts live in non-standard paths (the old hard-coded
+# list missed them and the PDF silently fell back to Helvetica -> tofu boxes).
+_CJK_NAME_HINTS = (
+    "msyh", "simhei", "simsun", "deng", "pingfang", "hiragino", "heiti",
+    "songti", "stxihei", "stsong", "stkaiti", "arial unicode",
+    "notosanscjk", "notosanssc", "notoserifcjk", "sourcehansans",
+    "sourcehanserif", "wqy", "wenquanyi", "droidsansfallback", "arphic",
+    "uming", "ukai", "sarasa",
+)
 
 
-def load_font(size, bold=False):
-    key = (int(size), bold)
+def _platform_font_dirs():
+    dirs = []
+    if sys.platform == "win32":
+        dirs.append(os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            dirs.append(os.path.join(local, "Microsoft", "Windows", "Fonts"))
+    elif sys.platform == "darwin":
+        dirs += ["/System/Library/Fonts", "/System/Library/Fonts/Supplemental",
+                 "/Library/Fonts", os.path.expanduser("~/Library/Fonts")]
+        # macOS 15+ ships downloadable fonts (PingFang etc.) as assets here
+        # instead of /System/Library/Fonts.
+        for ad in sorted(glob.glob("/System/Library/AssetsV2/com_apple_MobileAsset_Font*")):
+            if os.path.isdir(ad):
+                dirs.append(ad)
+    else:
+        dirs += ["/usr/share/fonts", "/usr/local/share/fonts",
+                 os.path.expanduser("~/.fonts"),
+                 os.path.expanduser("~/.local/share/fonts")]
+    out, seen = [], set()
+    for d in dirs:
+        d = os.path.abspath(d)
+        if d not in seen and os.path.isdir(d):
+            seen.add(d)
+            out.append(d)
+    return out
+
+
+def _candidate_font_paths(bold=False):
+    """Existing CJK font files, most preferred first.
+
+    Order: explicit override (--font / BOOK_TO_MINDMAP_FONT) -> well-known
+    platform paths -> recursive scan of system/user font dirs for CJK-named
+    files -> fontconfig's best Chinese match on Linux -> the on-demand font
+    already sitting in the user cache (download is triggered separately by
+    download_fallback_font() when nothing local is usable).
+    """
+    cands = []
+    override = _FONT_OVERRIDE or os.environ.get("BOOK_TO_MINDMAP_FONT")
+    if override:
+        cands.append(os.path.expanduser(override))
+    if sys.platform == "win32":
+        names = ["msyhbd.ttc", "msyh.ttc"] if bold else ["msyh.ttc", "msyhbd.ttc"]
+        names += ["simhei.ttf", "simsun.ttc", "Deng.ttf"]
+        for d in _platform_font_dirs():
+            for n in names:
+                cands.append(os.path.join(d, n))
+    elif sys.platform == "darwin":
+        # PingFang.ttc / STHeiti*.ttc are CFF-outline collections: fine for PNG
+        # (Pillow/FreeType) and SVG (system font stack), but reportlab cannot
+        # embed CFF -> PDF skips them via _load_pdf_cjk_font() and uses the
+        # TrueType Songti / Arial Unicode instead.
+        cands += ["/System/Library/Fonts/PingFang.ttc",
+                  "/System/Library/Fonts/STHeiti Medium.ttc",
+                  "/System/Library/Fonts/STHeiti Light.ttc",
+                  "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                  "/System/Library/Fonts/Supplemental/Songti.ttc",
+                  "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+                  "/Library/Fonts/Arial Unicode.ttf"]
+    else:
+        cands += ["/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+                  "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+                  "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+                  "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+                  "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc"]
+    for d in _platform_font_dirs():
+        try:
+            for root, _dirs, files in os.walk(d):
+                for fn in sorted(files):
+                    low = fn.lower()
+                    if low.endswith((".ttf", ".ttc", ".otf")) and any(
+                            h in low for h in _CJK_NAME_HINTS):
+                        cands.append(os.path.join(root, fn))
+        except OSError:
+            continue
+    if sys.platform not in ("win32", "darwin"):
+        try:
+            r = subprocess.run(["fc-match", "-f", "%{file}\n", "sans:lang=zh-cn"],
+                               capture_output=True, text=True, timeout=5)
+            if r.returncode == 0:
+                cands += [ln.strip() for ln in r.stdout.splitlines() if ln.strip()]
+        except Exception:
+            pass
+    cached = _cached_font_path()
+    if cached:
+        cands.append(cached)
+    out, seen = [], set()
+    for p in cands:
+        ap = os.path.abspath(p)
+        if ap not in seen and os.path.isfile(ap):
+            seen.add(ap)
+            out.append(ap)
+    return out
+
+
+def _font_cache_dir():
+    """Per-user cache directory for the on-demand fallback font."""
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "book-to-mindmap", "fonts")
+    if sys.platform == "darwin":
+        return os.path.join(os.path.expanduser("~/Library/Caches"),
+                            "book-to-mindmap", "fonts")
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    return os.path.join(base, "book-to-mindmap", "fonts")
+
+
+def _cached_font_path():
+    p = os.path.join(_font_cache_dir(), _FALLBACK_FONT_NAME)
+    return p if os.path.isfile(p) else None
+
+
+def _resolve_font_url():
+    """Ask Google Fonts CSS for the current TTF URL of Noto Sans SC Regular.
+
+    The gstatic URL contains a version number that changes over time, so we
+    resolve it dynamically (with a known static URL as fallback below).
+    """
+    import urllib.request
+    req = urllib.request.Request(_FONT_CSS_URL,
+                                 headers={"User-Agent": "Python-urllib/3.13"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        css = r.read().decode("utf-8", "ignore")
+    m = re.search(r"url\((https://[^)]+\.ttf)\)\s*format\(['\"]truetype['\"]\)", css)
+    return m.group(1) if m else None
+
+
+def download_fallback_font(timeout=90):
+    """Return the cached fallback CJK font, downloading it on demand if missing.
+
+    Returns None if downloads are disabled (`BOOK_TO_MINDMAP_NO_DOWNLOAD=1`) or
+    all sources fail; callers then continue with their own default font.
+    """
+    global _FONT_DOWNLOAD_FAILED
+    cached = _cached_font_path()
+    if cached:
+        return cached
+    if _FONT_DOWNLOAD_FAILED or os.environ.get("BOOK_TO_MINDMAP_NO_DOWNLOAD"):
+        return None
+    import urllib.request
+    urls = []
+    try:
+        u = _resolve_font_url()
+        if u:
+            urls.append(u)
+    except Exception:
+        pass
+    for u in _FONT_FALLBACK_URLS:
+        if u not in urls:
+            urls.append(u)
+    print("Font: no usable local CJK font; downloading %s (SIL OFL 1.1, ~10 MB)..."
+          % _FALLBACK_FONT_NAME, file=sys.stderr)
+    for url in urls:
+        tmp = None
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = r.read()
+            if len(data) < _FONT_MIN_BYTES or data[:4] not in (
+                    b"\x00\x01\x00\x00", b"true", b"ttcf"):
+                raise ValueError("response is not a TTF font (%d bytes)" % len(data))
+            dst_dir = _font_cache_dir()
+            os.makedirs(dst_dir, exist_ok=True)
+            dst = os.path.join(dst_dir, _FALLBACK_FONT_NAME)
+            tmp = dst + ".part"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            ImageFont.truetype(tmp, 16)  # smoke-test: make sure FreeType can parse it
+            os.replace(tmp, dst)
+            print("Font: cached at %s" % dst, file=sys.stderr)
+            return dst
+        except Exception as exc:
+            if tmp and os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
+            print("Font: download failed from %s: %s" % (url, exc), file=sys.stderr)
+            continue
+    _FONT_DOWNLOAD_FAILED = True
+    print("Font: all download sources failed; using default font instead.",
+          file=sys.stderr)
+    return None
+
+
+def load_font(size, bold=False, path=None):
+    """Resolve a font for Pillow: explicit `path` first, then auto-discovery,
+    then Pillow's built-in default as the very last resort."""
+    key = (int(size), bold, path)
     if key in _FONT_CACHE:
         return _FONT_CACHE[key]
-    candidates = []
-    if sys.platform == "win32":
-        candidates += [
-            r"C:\Windows\Fonts\msyhbd.ttc" if bold else r"C:\Windows\Fonts\msyh.ttc",
-            r"C:\Windows\Fonts\simhei.ttf",
-            r"C:\Windows\Fonts\simsun.ttc",
-        ]
-    elif sys.platform == "darwin":
-        candidates += [
-            "/System/Library/Fonts/PingFang.ttc",
-            "/System/Library/Fonts/STHeiti Medium.ttc",
-        ]
-    else:
-        candidates += [
-            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc" if bold
-            else "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        ]
-    for path in candidates:
-        if os.path.exists(path):
-            try:
-                f = ImageFont.truetype(path, int(size))
-                _FONT_CACHE[key] = f
-                return f
-            except Exception:
-                continue
+    paths = []
+    if path:
+        paths.append(path)
+    paths += [p for p in _candidate_font_paths(bold) if p != path]
+    for cand in paths:
+        try:
+            f = ImageFont.truetype(cand, int(size))
+            _FONT_CACHE[key] = f
+            return f
+        except Exception:
+            continue
+    dl = download_fallback_font()
+    if dl:
+        try:
+            f = ImageFont.truetype(dl, int(size))
+            _FONT_CACHE[key] = f
+            return f
+        except Exception:
+            pass
     f = ImageFont.load_default()
     _FONT_CACHE[key] = f
     return f
@@ -209,7 +417,7 @@ def sub_h(node, d):
 # ---------------------------------------------------------------------------
 # Layout
 # ---------------------------------------------------------------------------
-def layout(root, scale=1.0):
+def layout(root, scale=1.0, font_path=None):
     tops = root["c"]
     # Rule 1: split by subtree weight (height), greedily balance both sides.
     weighted = sorted([(sub_h(t, 1), i, t) for i, t in enumerate(tops)],
@@ -231,7 +439,7 @@ def layout(root, scale=1.0):
     # (a fixed 260px box made long book titles spill over the border and
     # collide with the "+" badge / first branch). +88 leaves room on both
     # sides for the badge.
-    rfont = load_font(20 * scale, bold=True)
+    rfont = load_font(20 * scale, bold=True, path=font_path)
     RW = max(260, int(text_w(probe, root["t"], rfont) / max(scale, 1e-6) + 88))
     RH = 66
     nodes, edges = [], []
@@ -239,7 +447,7 @@ def layout(root, scale=1.0):
     def place(node, d, side, edge_x, yc, ci, parent):
         fs = {1: 16, 2: 13, 3: 12}.get(d, 12)
         hgt = _node_h(d)
-        font = load_font(fs * scale, bold=(d == 1))
+        font = load_font(fs * scale, bold=(d == 1), path=font_path)
         w = int(text_w(probe, node["t"], font) / scale + 32)
         wdt = w
         x = edge_x if side == "R" else edge_x - wdt
@@ -502,6 +710,23 @@ def check_dependencies():
     print("OK: pillow and reportlab are available (auto-installed if missing).")
 
 
+def _load_pdf_cjk_font(path):
+    """Return a reportlab TTFont for `path` if it has TrueType outlines + CJK glyphs.
+
+    reportlab can only embed TrueType outlines (not CFF/OTF), and a font
+    without Chinese glyphs would still render tofu — so both are rejected here.
+    """
+    from reportlab.pdfbase.ttfonts import TTFont
+    try:
+        font = TTFont("MindCJK", path)
+    except Exception:
+        return None
+    cmap = getattr(font.face, "charToGlyph", {})
+    if not all(ord(ch) in cmap for ch in _CJK_PROBE):
+        return None
+    return font
+
+
 def _pdf_setup():
     if _PDF_STATE.get("ready"):
         return _PDF_STATE
@@ -510,30 +735,57 @@ def _pdf_setup():
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
-    fontname = "Helvetica"
-    candidates = [
-        r"C:\Windows\Fonts\simhei.ttf",
-        r"C:\Windows\Fonts\msyh.ttc",
-        "/System/Library/Fonts/PingFang.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    ]
-    for p in candidates:
-        if os.path.exists(p):
-            try:
-                pdfmetrics.registerFont(TTFont("MindCJK", p))
-                fontname = "MindCJK"
-                break
-            except Exception:
-                continue
-    if fontname == "Helvetica":
+    fontname = None
+    fontpath = None
+    for p in _candidate_font_paths():
+        font = _load_pdf_cjk_font(p)
+        if font is None:
+            continue
         try:
-            pdfmetrics.registerFont(pdfmetrics.UnicodeCIDFont("STSong-Light"))
+            pdfmetrics.registerFont(font)
+        except Exception:
+            continue
+        fontname = "MindCJK"
+        fontpath = p
+        break
+    if fontname is None:
+        # Nothing local is embeddable -> try the on-demand downloaded font
+        # (Noto Sans SC, TrueType) before falling back to the non-embedded CID.
+        dl = download_fallback_font()
+        if dl:
+            font = _load_pdf_cjk_font(dl)
+            if font is not None:
+                try:
+                    pdfmetrics.registerFont(font)
+                    fontname = "MindCJK"
+                    fontpath = dl
+                except Exception:
+                    pass
+    if fontname is None:
+        # Last resort: non-embedded CID font. Works in Acrobat / CJK systems but
+        # is not guaranteed by every viewer, so say so loudly instead of
+        # pretending everything is fine. NOTE: UnicodeCIDFont lives in
+        # reportlab.pdfbase.cidfonts, NOT pdfmetrics (the old
+        # `pdfmetrics.UnicodeCIDFont` call always raised AttributeError and was
+        # swallowed, so this fallback never actually ran).
+        try:
+            from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+            pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
             fontname = "STSong-Light"
+            print("WARNING: no embeddable CJK TrueType font found; using non-embedded "
+                  "STSong-Light. Text may show as boxes in some viewers. Install a CJK "
+                  "font (e.g. `apt install fonts-wqy-zenhei`) or set "
+                  "BOOK_TO_MINDMAP_FONT / --font to a .ttf/.ttc file.", file=sys.stderr)
         except Exception:
             pass
+    if fontname is None:
+        raise RuntimeError(
+            "No usable CJK font found for vector PDF. Install a TrueType CJK font "
+            "(Windows: SimHei/Microsoft YaHei; macOS: PingFang; Linux: fonts-wqy-zenhei), "
+            "or point BOOK_TO_MINDMAP_FONT / --font at a .ttf/.ttc file. "
+            "Refusing to emit a PDF whose text would render as boxes.")
     _PDF_STATE.update(ready=True, canvas=canvas, pdfmetrics=pdfmetrics,
-                      fontname=fontname)
+                      fontname=fontname, fontpath=fontpath)
     return _PDF_STATE
 
 
@@ -606,7 +858,11 @@ def save_pdf_vector(roots, path, margin=40):
     st = _pdf_setup()
     canvas = st["canvas"]
     fontname = st["fontname"]
-    layouts = [layout(r, scale=1.0) for r in roots]
+    # Measure node widths with the SAME font file that gets embedded, otherwise
+    # a narrow measurement font + a wider embedded font makes labels overflow
+    # their boxes.
+    fp = st.get("fontpath")
+    layouts = [layout(r, scale=1.0, font_path=fp) for r in roots]
     PW = max(L["W"] for L in layouts) + 2 * margin
     PH = max(L["H"] for L in layouts) + 2 * margin
     c = canvas.Canvas(path, pagesize=(PW, PH))
@@ -687,16 +943,43 @@ def main():
     ap.add_argument("--dpi", type=float, default=150.0, help="PDF resolution (default: 150)")
     ap.add_argument("--merge", action="store_true",
                     help="Also merge all pages into one book PDF (needs 2+ inputs)")
+    ap.add_argument("--font", default=None,
+                    help="Path to a CJK .ttf/.ttc font to use for rendering "
+                         "(overrides auto-discovery; env BOOK_TO_MINDMAP_FONT also works)")
+    ap.add_argument("--fetch-font", action="store_true",
+                    help="Download the on-demand fallback CJK font (Noto Sans SC, "
+                         "SIL OFL) to the per-user cache, print its path and exit. "
+                         "Rendering does this automatically when no local CJK font "
+                         "is usable.")
     ap.add_argument("--check", action="store_true",
                     help="Only check render dependencies (pillow, reportlab), then exit.")
     args = ap.parse_args()
+
+    if args.font:
+        global _FONT_OVERRIDE
+        font_path = os.path.abspath(os.path.expanduser(args.font))
+        if os.path.isfile(font_path):
+            _FONT_OVERRIDE = font_path
+        else:
+            # Don't abort: fall through to auto-discovery, and only if that
+            # finds nothing use the default font.
+            print(f"WARNING: --font file not found: {font_path}; "
+                  "falling back to font auto-discovery.", file=sys.stderr)
 
     if args.check:
         check_dependencies()
         return
 
+    if args.fetch_font:
+        dl = download_fallback_font()
+        if not dl:
+            raise SystemExit("ERROR: could not download the fallback font "
+                             "(offline, or BOOK_TO_MINDMAP_NO_DOWNLOAD is set).")
+        print(dl)
+        return
+
     if not args.input:
-        ap.error("input is required unless --check is used")
+        ap.error("input is required unless --check or --fetch-font is used")
 
     try:
         formats = _parse_formats(args.format)
