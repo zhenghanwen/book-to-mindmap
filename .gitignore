@@ -6,6 +6,9 @@ chunks/
 .workbuddy/
 
 # 生成的思维导图成品（按需保留，默认不上传）
+# 以下文件夹内的所有文件都不提交到 Git：
+#   out/        —— 手动指定的输出目录（本次成品所在）
+#   mindmap_out/ —— render_mindmap.py 的默认输出目录
 *_思维导图.md
 out/
 mindmap_out/
