@@ -2,9 +2,10 @@
 
 **中文** | [English](README-EN.md)
 
-**book-to-mindmap 是一个把整本电子书（PDF / EPUB / DOCX / TXT）变成思维导图的 Agent Skill。** 它自己就能生成 **Markdown、PNG 图片、PDF** 三种格式，不再依赖 XMind 等第三方软件。
+**book-to-mindmap 是一个把整本电子书（PDF / EPUB / DOCX / TXT）变成思维导图的 Agent Skill。** 它自己就能生成 **Markdown、PNG 图片、矢量 SVG、矢量 PDF** 四种格式，不再依赖 XMind 等第三方软件。
 
-- 三种格式任意多选：`md` / `png` / `pdf`（或 `all`），直接出图、出文档
+- 四种格式任意多选：`md` / `png` / `svg` / `pdf`（或 `all`），直接出图、出文档
+- **SVG 与 PDF 为真矢量**：贝塞尔曲线 + 真实文字对象，文字可选中、任意缩放不模糊；只有 PNG 是位图
 - 两种范围可选：整本书一张图，或每一章一张图
 - 固定 XMind 经典样式：四个视觉层级、低饱和配色、线条随层级渐细、左右按视觉重量平衡
 - 生成的 Markdown 纯净（仅 `#` 标题与 `-` 列表），可导入 XMind / Markmap / MindNode / Obsidian
@@ -41,36 +42,37 @@ Claude Code / Cursor / Codex 用 `~/.claude/skills/book-to-mindmap`。Windows �
 - **范围**：整本书一张图，还是每章各一张？
 - **格式**：`md` / `png` / `pdf` 要哪些（可多选）
 
-然后生成 Markdown，并按需渲染成 PNG / PDF。例如：
+然后生成 Markdown，并按需渲染成 PNG / SVG / 矢量 PDF。例如：
 
 ```text
-用 book-to-mindmap 把这本书做成每章一张思维导图，同时输出 PNG 和 PDF。
+用 book-to-mindmap 把这本书做成每章一张思维导图，同时输出 SVG 和矢量 PDF。
 ```
 
 ### 3. 直接用脚本（可选）
 
 ```bash
-# 把 chapters/ 下所有 Markdown 渲染为 PNG + PDF，并合并成一本 PDF
+# 把 chapters/ 下所有 Markdown 渲染为 SVG + 矢量 PDF，并合并成一本矢量 PDF
 python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
 ```
 
 常用参数：
 
 ```text
---format   md | png | pdf 多选（空格或逗号分隔），all = 全部
+--format   md | png | svg | pdf 多选（空格或逗号分隔），all = 全部
+           png=位图；svg / pdf=真矢量（文字可选中、放大不糊）
 --out-dir  输出目录
 --merge    把所有页面合并成一个多页 PDF
 --scale    PNG 清晰度（默认 2）
---dpi      PDF 分辨率（默认 150）
+--dpi      兼容旧参数；矢量 PDF 忽略此值
 ```
 
-依赖（`markitdown`、`pillow`、`pypdfium2`）在首次运行时自动安装，无需手动 setup。如需显式预装（离线 / CI）：`python scripts/setup_deps.py`。
+依赖（`markitdown`、`pillow`、`pypdfium2`、`reportlab`）在首次运行时自动安装，无需手动 setup。如需显式预装（离线 / CI）：`python scripts/setup_deps.py`。
 
 ## 使用示例
 
 在支持 Skill 的 AI 助手中上传书或指定文件路径，按目的选用以下模式：
 
-- **建立全局地图**：`用 book-to-mindmap 把这本书转成建立全局地图的思维导图，输出 PDF`
+- **建立全局地图**：`用 book-to-mindmap 把这本书转成建立全局地图的思维导图，输出矢量 PDF`
 - **提炼实操 SOP**：`用 book-to-mindmap 提取这本书的实操 SOP，输出纯净 Markdown`
 - **二次创作 / 讲稿**：`用 book-to-mindmap 做一份适合写书评的思维导图，保留核心案例和金句`
 
@@ -81,12 +83,12 @@ book-to-mindmap/
 ├── README.md                # 中文说明文档（主）
 ├── README-EN.md             # 英文说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
-├── requirements.txt         # 第三方依赖（markitdown + pillow + pypdfium2）
+├── requirements.txt         # 第三方依赖（markitdown + pillow + pypdfium2 + reportlab）
 ├── LICENSE                  # MIT 许可证
 └── scripts/
     ├── ensure_deps.py       # 运行时依赖自愈：缺失即自动安装并校验
     ├── split_book.py        # 电子书解析与自动分块
-    ├── render_mindmap.py    # 把 .md 渲染为 PNG / PDF（XMind 经典样式）
+    ├── render_mindmap.py    # 把 .md 渲染为 PNG / 矢量 SVG / 矢量 PDF（XMind 经典样式）
     └── setup_deps.py        # 可选的显式预装 / 自检脚本
 ```
 

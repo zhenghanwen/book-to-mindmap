@@ -30,6 +30,7 @@ DEPS = {
     "markitdown": ("markitdown", "markitdown[pdf]>=0.1.0"),
     "pillow": ("PIL", "pillow>=10.0.0"),
     "pypdfium2": ("pypdfium2", "pypdfium2>=4.0.0"),
+    "reportlab": ("reportlab", "reportlab>=4.0.0"),
 }
 
 SOURCES = [

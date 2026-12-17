@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Render a markmap-style Markdown mind map into PNG / PDF with XMind-like styling.
+"""Render a markmap-style Markdown mind map into PNG / SVG / PDF with XMind-like styling.
+
+PNG  : raster image (Pillow). Sharp at native resolution, blurs when scaled.
+SVG  : TRUE vector (path/text/rect). Scales infinitely without blur; text stays
+       selectable; no font embedding needed (uses system CJK font stack).
+PDF  : TRUE vector (reportlab). Connectors are PDF path operators and glyphs are
+       PDF text objects with an embedded CJK font subset — selectable, searchable
+       and infinitely sharp at any zoom (no more blurry raster PDFs).
 
 The style is intentionally fixed to the "XMind classic" look that was validated
 against a reference image:
@@ -32,13 +39,14 @@ Usage
 
 Formats (multi-select)
 ----------------------
-    --format accepts one or more of: md, png, pdf, all
+    --format accepts one or more of: md, png, svg, pdf, all
     Space-separated (--format md png) and comma-separated (--format md,png) both work.
-    'all' is shorthand for md + png + pdf.
+    'all' is shorthand for md + png + svg + pdf.
     md   : copy/normalise the markdown (no rendering)
-    png  : one high-resolution PNG per markdown file
-    pdf  : one single-page PDF per markdown file
-    With --merge: all rendered pages are also combined into one book PDF.
+    png  : one high-resolution RASTER PNG per markdown file
+    svg  : one TRUE-VECTOR SVG per markdown file (infinite zoom, no blur)
+    pdf  : one single-page TRUE-VECTOR PDF per markdown file (paths + text objects)
+    With --merge: all rendered pages are also combined into one vector book PDF.
 """
 
 import argparse
@@ -367,6 +375,239 @@ def render(root, scale=2.0):
 
 
 # ---------------------------------------------------------------------------
+# Vector geometry (shared by SVG and PDF) — logical coordinates, no scale.
+# ---------------------------------------------------------------------------
+def _rgb_hex(rgb):
+    return "#%02X%02X%02X" % tuple(int(v) for v in rgb)
+
+
+def edge_geometry(L):
+    """Return every connector as a cubic bezier in logical coordinates.
+
+    Mirrors the PNG renderer's geometry so all backends look identical.
+    Colour is pre-blended over white (same as PNG) so no alpha support is
+    required in SVG/PDF viewers.
+    """
+    CX, CY = L["CX"], L["CY"]
+    RW = L["RW"]
+    out = []
+    for pi, ci_i, side in L["edges"]:
+        c = L["nodes"][ci_i]
+        d = c["d"]
+        col = _hex(PALETTE[c["ci"] % len(PALETTE)][0])
+        colour = _blend_white(col, LINE_OPACITY.get(d, 0.38))
+        sw = LINE_WIDTH.get(d, 0.7)
+        if pi == -1:
+            x1 = CX + RW / 2 if side == "R" else CX - RW / 2
+            y1 = CY
+        else:
+            par = L["nodes"][pi]
+            x1 = par["x"] + par["w"] if side == "R" else par["x"]
+            y1 = par["y"] + par["h"] / 2
+        x2 = c["x"] if side == "R" else c["x"] + c["w"]
+        y2 = c["y"] + c["h"] / 2
+        dx2 = max(30, abs(x2 - x1) * 0.58)
+        c1 = (x1 + dx2, y1) if side == "R" else (x1 - dx2, y1)
+        c2 = (x2 - dx2, y2) if side == "R" else (x2 + dx2, y2)
+        out.append({"p0": (x1, y1), "c1": c1, "c2": c2, "p3": (x2, y2),
+                    "colour": colour, "sw": sw, "d": d, "side": side})
+    return out
+
+
+# ---------------------------------------------------------------------------
+# TRUE-VECTOR SVG backend (viewBox in logical coords -> infinite zoom)
+# ---------------------------------------------------------------------------
+def render_svg(root):
+    from xml.sax.saxutils import escape
+
+    L = layout(root, scale=1.0)
+    W, H = L["W"], L["H"]
+    CX, CY, RW, RH = L["CX"], L["CY"], L["RW"], L["RH"]
+    fam = "Microsoft YaHei, SimHei, PingFang SC, Noto Sans CJK SC, sans-serif"
+    s = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" '
+        f'width="{W}" height="{H}">',
+        f'<rect width="{W}" height="{H}" fill="#FFFFFF"/>',
+        f'<g font-family="{fam}">',
+    ]
+    for e in edge_geometry(L):
+        p0, c1, c2, p3 = e["p0"], e["c1"], e["c2"], e["p3"]
+        s.append(
+            f'<path d="M{p0[0]:.1f},{p0[1]:.1f} '
+            f'C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p3[0]:.1f},{p3[1]:.1f}" '
+            f'fill="none" stroke="{_rgb_hex(e["colour"])}" '
+            f'stroke-width="{e["sw"]:.2f}" stroke-linecap="round"/>'
+        )
+    for n in L["nodes"]:
+        d, ci = n["d"], n["ci"]
+        fs = n["fs"]
+        x0, y0 = n["x"], n["y"]
+        x1, y1 = n["x"] + n["w"], n["y"] + n["h"]
+        cy = (y0 + y1) / 2
+        txt = escape(n["t"])
+        if d == 1:
+            fill = PALETTE[ci % len(PALETTE)][0]
+            s.append(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{n["w"]:.1f}" '
+                     f'height="{n["h"]:.1f}" rx="9" fill="{fill}"/>')
+            s.append(f'<text x="{(x0+x1)/2:.1f}" y="{cy:.1f}" fill="#FFFFFF" '
+                     f'font-size="{fs}" font-weight="600" text-anchor="middle" '
+                     f'dominant-baseline="central">{txt}</text>')
+        elif d == 2:
+            fill = PALETTE[ci % len(PALETTE)][1]
+            s.append(f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{n["w"]:.1f}" '
+                     f'height="{n["h"]:.1f}" rx="7" fill="{fill}"/>')
+            s.append(f'<text x="{(x0+x1)/2:.1f}" y="{cy:.1f}" fill="#37424C" '
+                     f'font-size="{fs}" text-anchor="middle" '
+                     f'dominant-baseline="central">{txt}</text>')
+        else:
+            anchor = "start" if n["side"] == "R" else "end"
+            tx = x0 + 6 if n["side"] == "R" else x1 - 6
+            s.append(f'<text x="{tx:.1f}" y="{cy:.1f}" fill="#5B6773" '
+                     f'font-size="{fs}" text-anchor="{anchor}" '
+                     f'dominant-baseline="central">{txt}</text>')
+    s.append(f'<rect x="{CX-RW/2:.1f}" y="{CY-RH/2:.1f}" width="{RW:.1f}" '
+             f'height="{RH:.1f}" rx="12" fill="#FFFFFF" stroke="{CENTER}" '
+             f'stroke-width="2.5"/>')
+    s.append(f'<circle cx="{CX-RW/2:.1f}" cy="{CY:.1f}" r="12" fill="{CENTER}"/>')
+    s.append(f'<text x="{CX-RW/2:.1f}" y="{CY:.1f}" fill="#FFFFFF" '
+             f'font-size="14" text-anchor="middle" dominant-baseline="central">+</text>')
+    s.append(f'<text x="{CX:.1f}" y="{CY:.1f}" fill="{CENTER}" '
+             f'font-size="20" font-weight="600" text-anchor="middle" '
+             f'dominant-baseline="central">{escape(L["title"])}</text>')
+    s.append('</g></svg>')
+    return "\n".join(s)
+
+
+def save_svg(root, path):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(render_svg(root))
+
+
+# ---------------------------------------------------------------------------
+# TRUE-VECTOR PDF backend (reportlab: path operators + text objects).
+# Glyphs use an embedded CJK font subset -> selectable, searchable, infinitely
+# sharp. No raster image is placed on the page.
+# ---------------------------------------------------------------------------
+_PDF_STATE = {}
+
+
+def _pdf_setup():
+    if _PDF_STATE.get("ready"):
+        return _PDF_STATE
+    ensure("reportlab")
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    fontname = "Helvetica"
+    candidates = [
+        r"C:\Windows\Fonts\simhei.ttf",
+        r"C:\Windows\Fonts\msyh.ttc",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            try:
+                pdfmetrics.registerFont(TTFont("MindCJK", p))
+                fontname = "MindCJK"
+                break
+            except Exception:
+                continue
+    if fontname == "Helvetica":
+        try:
+            pdfmetrics.registerFont(pdfmetrics.UnicodeCIDFont("STSong-Light"))
+            fontname = "STSong-Light"
+        except Exception:
+            pass
+    _PDF_STATE.update(ready=True, canvas=canvas, pdfmetrics=pdfmetrics,
+                      fontname=fontname)
+    return _PDF_STATE
+
+
+def _draw_map_pdf(c, L, ox, oy_bottom, fontname):
+    """Draw one map at offset (ox, oy_bottom) on a reportlab canvas.
+
+    Logical coords have origin top-left; PDF has origin bottom-left, so a point
+    (x, y) on a page of height LH maps to (ox + x, oy_bottom + (LH - y)).
+    """
+    LH = L["H"]
+    CX, CY, RW, RH = L["CX"], L["CY"], L["RW"], L["RH"]
+
+    def Y(y):
+        return oy_bottom + (LH - y)
+
+    def rgb(colour):
+        return tuple(v / 255.0 for v in colour)
+
+    for e in edge_geometry(L):
+        p0, c1, c2, p3 = e["p0"], e["c1"], e["c2"], e["p3"]
+        c.setStrokeColorRGB(*rgb(e["colour"]))
+        c.setLineWidth(e["sw"])
+        path = c.beginPath()
+        path.moveTo(ox + p0[0], Y(p0[1]))
+        path.curveTo(ox + c1[0], Y(c1[1]), ox + c2[0], Y(c2[1]),
+                     ox + p3[0], Y(p3[1]))
+        c.drawPath(path, stroke=1, fill=0)
+
+    for n in L["nodes"]:
+        d, ci = n["d"], n["ci"]
+        fs = n["fs"]
+        x0, y0 = n["x"], n["y"]
+        x1, y1 = n["x"] + n["w"], n["y"] + n["h"]
+        cy = (y0 + y1) / 2
+        baseline = Y(cy) - fs * 0.35
+        c.setFont(fontname, fs)
+        if d == 1:
+            c.setFillColorRGB(*rgb(_hex(PALETTE[ci % len(PALETTE)][0])))
+            c.roundRect(ox + x0, Y(y1), n["w"], n["h"], 9, stroke=0, fill=1)
+            c.setFillColorRGB(1, 1, 1)
+            c.drawCentredString(ox + (x0 + x1) / 2, baseline, n["t"])
+        elif d == 2:
+            c.setFillColorRGB(*rgb(_hex(PALETTE[ci % len(PALETTE)][1])))
+            c.roundRect(ox + x0, Y(y1), n["w"], n["h"], 7, stroke=0, fill=1)
+            c.setFillColorRGB(55 / 255.0, 66 / 255.0, 76 / 255.0)
+            c.drawCentredString(ox + (x0 + x1) / 2, baseline, n["t"])
+        else:
+            c.setFillColorRGB(91 / 255.0, 103 / 255.0, 115 / 255.0)
+            if n["side"] == "R":
+                c.drawString(ox + x0 + 6, baseline, n["t"])
+            else:
+                c.drawRightString(ox + x1 - 6, baseline, n["t"])
+
+    c.setFillColorRGB(1, 1, 1)
+    c.setStrokeColorRGB(*rgb(_hex(CENTER)))
+    c.setLineWidth(2.5)
+    c.roundRect(ox + CX - RW / 2, Y(CY + RH / 2), RW, RH, 12, stroke=1, fill=1)
+    c.setFillColorRGB(*rgb(_hex(CENTER)))
+    c.circle(ox + CX - RW / 2, Y(CY), 12, stroke=0, fill=1)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont(fontname, 14)
+    c.drawCentredString(ox + CX - RW / 2, Y(CY) - 5, "+")
+    c.setFillColorRGB(*rgb(_hex(CENTER)))
+    c.setFont(fontname, 20)
+    c.drawCentredString(ox + CX, Y(CY) - 7, L["title"])
+
+
+def save_pdf_vector(roots, path, margin=40):
+    """Write one or more maps into a single-page-per-map vector PDF."""
+    st = _pdf_setup()
+    canvas = st["canvas"]
+    fontname = st["fontname"]
+    layouts = [layout(r, scale=1.0) for r in roots]
+    PW = max(L["W"] for L in layouts) + 2 * margin
+    PH = max(L["H"] for L in layouts) + 2 * margin
+    c = canvas.Canvas(path, pagesize=(PW, PH))
+    for L in layouts:
+        ox = (PW - L["W"]) / 2
+        oy = (PH - L["H"]) / 2
+        _draw_map_pdf(c, L, ox, oy, fontname)
+        c.showPage()
+    c.save()
+
+
+# ---------------------------------------------------------------------------
 # Output helpers
 # ---------------------------------------------------------------------------
 def save_png(img, path):
@@ -407,7 +648,7 @@ def _parse_formats(tokens):
     e.g. --format md png   /   --format md,png   /   --format all
     Returns an ordered list of canonical format names.
     """
-    valid = {"md", "png", "pdf", "all"}
+    valid = {"md", "png", "svg", "pdf", "all"}
     out = []
     for token in tokens:
         for part in token.split(","):
@@ -415,19 +656,20 @@ def _parse_formats(tokens):
             if not part:
                 continue
             if part not in valid:
-                raise ValueError(f"invalid format: {part!r} (choose from md, png, pdf, all)")
+                raise ValueError(f"invalid format: {part!r} (choose from md, png, svg, pdf, all)")
             if part == "all":
-                return ["md", "png", "pdf"]
+                return ["md", "png", "svg", "pdf"]
             if part not in out:
                 out.append(part)
     return out or ["pdf"]
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Render Markdown mind maps to PNG/PDF with XMind styling.")
+    ap = argparse.ArgumentParser(description="Render Markdown mind maps to PNG/SVG/vector PDF with XMind styling.")
     ap.add_argument("input", help="A .md file or a directory of .md files")
     ap.add_argument("--format", nargs="+", default=["pdf"], metavar="FMT",
-                    help="Output format(s), selectable: md png pdf (or 'all'). "
+                    help="Output format(s), selectable: md png svg pdf (or 'all'). "
+                         "png=raster, svg & pdf=true vector. "
                          "Multiple allowed, space- or comma-separated. (default: pdf)")
     ap.add_argument("--out-dir", default="mindmap_out", help="Output directory")
     ap.add_argument("--scale", type=float, default=2.0, help="Render scale for PNG (default: 2)")
@@ -442,6 +684,7 @@ def main():
         ap.error(str(exc))
     need_md = "md" in formats
     need_png = "png" in formats
+    need_svg = "svg" in formats
     need_pdf = "pdf" in formats
 
     files = collect_md(args.input)
@@ -451,7 +694,8 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
     print("Formats:", "+".join(formats))
 
-    images = []
+    # Vector PDFs are written per-file below; collect roots only for --merge.
+    roots_for_merge = []
     for f in files:
         base = os.path.splitext(os.path.basename(f))[0]
         if need_md:
@@ -460,24 +704,29 @@ def main():
                 fo.write(open(f, encoding="utf-8").read())
             print("MD  ", dst)
 
-        if not (need_png or need_pdf):
+        if not (need_png or need_svg or need_pdf):
             continue
         root = parse_md(f)
-        img = render(root, scale=args.scale)
         if need_png:
+            img = render(root, scale=args.scale)
             p = os.path.join(args.out_dir, base + ".png")
             save_png(img, p)
             print("PNG ", p, img.size)
+        if need_svg:
+            p = os.path.join(args.out_dir, base + ".svg")
+            save_svg(root, p)
+            print("SVG ", p, "(vector)")
         if need_pdf:
             p = os.path.join(args.out_dir, base + ".pdf")
-            save_pdf_single(img, p, args.dpi)
-            print("PDF ", p)
-        images.append(img)
+            save_pdf_vector([root], p)
+            print("PDF ", p, "(vector)")
+        if args.merge:
+            roots_for_merge.append(root)
 
-    if args.merge and len(images) >= 2:
+    if args.merge and len(roots_for_merge) >= 2:
         book = os.path.join(args.out_dir, "_mindmap_book.pdf")
-        merge_to_pdf(images, book, args.dpi)
-        print("BOOK", book, f"({len(images)} pages)")
+        save_pdf_vector(roots_for_merge, book)
+        print("BOOK", book, f"({len(roots_for_merge)} pages, vector)")
 
 
 if __name__ == "__main__":

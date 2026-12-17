@@ -2,23 +2,25 @@
 name: book-to-mindmap
 display_name: 电子书转思维导图
 display_name_en: Book to Mindmap
-description: Convert a book, PDF, EPUB, or long reading material into a mind map, delivered as Markdown (.md), PNG images, and/or PDF. Use when the user asks to turn a book into a mind map (思维导图), generate a book knowledge framework, extract an outline for XMind/Markmap/MindNode/Obsidian, or produce image/PDF mind maps from reading material.
-description_zh: 把整本电子书（PDF/EPUB/DOCX/TXT）转成思维导图，可输出 Markdown、PNG 图片、PDF，支持整本一张或每章一张。
-description_en: Turn an ebook (PDF/EPUB/DOCX/TXT) into a mind map, delivered as Markdown, PNG images and/or PDF — one map for the whole book or one per chapter.
+description: Convert a book, PDF, EPUB, or long reading material into a mind map, delivered as Markdown (.md), PNG image, true-vector SVG, and/or vector PDF. Use when the user asks to turn a book into a mind map (思维导图), generate a book knowledge framework, extract an outline for XMind/Markmap/MindNode/Obsidian, or produce image/vector mind maps from reading material.
+description_zh: 把整本电子书（PDF/EPUB/DOCX/TXT）转成思维导图，可输出 Markdown、PNG 图片、真矢量 SVG、矢量 PDF（可选中、无限放大不糊），支持整本一张或每章一张。
+description_en: Turn an ebook (PDF/EPUB/DOCX/TXT) into a mind map, delivered as Markdown, PNG image, true-vector SVG and/or vector PDF (selectable text, infinitely sharp) — one map for the whole book or one per chapter.
 examples_zh:
-  - 用 book-to-mindmap 把这本书做成每章一张思维导图，输出 PNG 和 PDF
+  - 用 book-to-mindmap 把这本书做成每章一张思维导图，输出 SVG 和 PDF
   - 用 book-to-mindmap 把这本书整理成一份建立全局地图的思维导图 Markdown
-  - 用 book-to-mindmap 提取这本书的实操 SOP
+  - 用 book-to-mindmap 输出放大不模糊的矢量 PDF 思维导图
 examples_en:
-  - Turn this book into one mind map per chapter as PNG and PDF
+  - Turn this book into one mind map per chapter as SVG and vector PDF
   - Build a global-overview mind map of this book as Markdown
-  - Extract an actionable SOP from this book
-version: 1.1.0
+  - Export a vector PDF mind map with infinitely sharp, selectable text
+version: 1.2.0
 author: zhenghanwen
 ---
 # Book to Mindmap
 
-Turn a book into a high-signal mind map and deliver it in the format the user wants: **Markdown**, **PNG images**, **PDF**, or all of them. Parsing is deterministic (`markitdown`, or `pypdfium2` for very large PDFs), restructuring is purpose-driven (two-pass extraction), and rendering uses a fixed, polished XMind-like style.
+Turn a book into a high-signal mind map and deliver it in the format the user wants: **Markdown**, **PNG image**, **true-vector SVG**, **vector PDF**, or all of them. Parsing is deterministic (`markitdown`, or `pypdfium2` for very large PDFs), restructuring is purpose-driven (two-pass extraction), and rendering uses a fixed, polished XMind-like style.
+
+Rendering backends: `png` is a raster image (sharp at native size only); `svg` and `pdf` are TRUE vector — connectors are bezier paths and text is real glyph objects, so they stay crisp at any zoom and text is selectable/searchable. Prefer `svg`/`pdf` when the user wants print-quality or zoomable output; keep `png` for quick previews or platforms that only accept bitmaps.
 
 ## When to Use
 
@@ -28,10 +30,10 @@ Turn a book into a high-signal mind map and deliver it in the format the user wa
 
 ## Dependencies (self-healing — no manual setup needed)
 
-**You do NOT need to install anything before using this skill.** The three dependencies (`markitdown`, `pillow`, `pypdfium2`) are auto-installed at runtime by `scripts/ensure_deps.py` the first time a script needs them, using the exact Python interpreter that runs the script. A present dependency is a no-op, so there is no repeated cost. This is intentional: it works for every Agent and every install method, because the logic lives inside the skill, not in any host's install hook.
+**You do NOT need to install anything before using this skill.** The four dependencies (`markitdown`, `pillow`, `pypdfium2`, `reportlab`) are auto-installed at runtime by `scripts/ensure_deps.py` the first time a script needs them, using the exact Python interpreter that runs the script. A present dependency is a no-op, so there is no repeated cost. This is intentional: it works for every Agent and every install method, because the logic lives inside the skill, not in any host's install hook.
 
 - `split_book.py` calls `ensure("markitdown")` + `ensure("pypdfium2")` before parsing.
-- `render_mindmap.py` calls `ensure("pillow")` before rendering.
+- `render_mindmap.py` calls `ensure("pillow")` for PNG, and `ensure("reportlab")` lazily only when vector PDF is requested (SVG needs no extra dependency).
 
 Optional explicit pre-install (e.g. offline preparation, CI, or an air-gapped machine) — run once in the skill directory:
 
@@ -58,11 +60,12 @@ Decide from the book: a short book with no clear chapters → whole book; a text
 **Question B — Output format(s) [multi-select]**
 
 - **Markdown (`.md`)** — clean, parser-ready text for XMind / Markmap / MindNode / Obsidian.
-- **Images (`.png`)** — one high-resolution PNG per mind map.
-- **PDF (`.pdf`)** — one single-page PDF per mind map, or one merged book PDF.
-- **All** — shorthand for Markdown + PNG + PDF.
+- **PNG (`.png`)** — one high-resolution RASTER image per mind map; sharp at native size, blurs when zoomed. Good for quick previews and bitmap-only platforms.
+- **SVG (`.svg`)** — one TRUE-VECTOR file per mind map (bezier paths + text). Infinite zoom with no blur; no extra dependency. Best for web and further editing.
+- **PDF (`.pdf`)** — one single-page VECTOR PDF per mind map (PDF path operators + selectable text objects with an embedded CJK font subset), or one merged vector book PDF. Stays crisp at any zoom and text is selectable/searchable. This is the default PDF — no more blurry image-based PDFs.
+- **All** — shorthand for Markdown + PNG + SVG + PDF.
 
-The user may pick any combination, e.g. "md + png" or "pdf + png" — pass all chosen formats to `--format` in one command (space- or comma-separated; see Step 6). If the user does not specify, propose **Markdown** as the default (cheapest to revise) and mention the other options. For a per-chapter scope, also ask whether they want individual chapter files, one merged book, or both (`--merge` covers "both").
+The user may pick any combination, e.g. "md + pdf" or "svg + pdf" — pass all chosen formats to `--format` in one command (space- or comma-separated; see Step 6). If the user does not specify, propose **Markdown + PDF (vector)** as the default (editable source + zoom-safe deliverable) and mention the other options. For a per-chapter scope, also ask whether they want individual chapter files, one merged book, or both (`--merge` covers "both").
 
 ### 2. Parse and Chunk the Book
 
@@ -120,35 +123,36 @@ Regardless of the final format, produce clean `.md` file(s) first — they are t
 
 ### 6. Render to the chosen format(s)
 
-Use `scripts/render_mindmap.py`. It renders with a fixed, polished XMind-like style (see "Rendering Style" below) and needs only Pillow — no browser required.
+Use `scripts/render_mindmap.py`. It renders with a fixed, polished XMind-like style (see "Rendering Style" below) and needs no browser. PNG uses Pillow; SVG is plain vector markup; vector PDF uses reportlab (auto-installed on first PDF request).
 
 Match the command to the scope from Question A:
 
 ```bash
 # --- Whole-book scope: render the single global file ---
-python scripts/render_mindmap.py "<book_title>_思维导图.md" --format png pdf --out-dir out
+python scripts/render_mindmap.py "<book_title>_思维导图.md" --format md svg pdf --out-dir out
 
 # --- Per-chapter scope: render one file / a whole directory ---
-# single chapter -> PNG / PDF
-python scripts/render_mindmap.py chapters/第01章_组织学绪论.md --format png --out-dir out_png
+# single chapter -> vector SVG / vector PDF
+python scripts/render_mindmap.py chapters/第01章_组织学绪论.md --format svg --out-dir out_svg
 python scripts/render_mindmap.py chapters/第01章_组织学绪论.md --format pdf --out-dir out_pdf
 
 # MULTIPLE formats in one command (space- or comma-separated)
-python scripts/render_mindmap.py chapters/ --format md png --out-dir out
-python scripts/render_mindmap.py chapters/ --format md,pdf --out-dir out
+python scripts/render_mindmap.py chapters/ --format md pdf --out-dir out
+python scripts/render_mindmap.py chapters/ --format md,svg,pdf --out-dir out
 
-# all chapter maps -> all three formats + one merged book PDF
+# all chapter maps -> all four formats + one merged vector book PDF
 python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
 ```
 
 Options:
-- `--format` is **multi-select**: pass one or more of `md png pdf`, or `all` (shorthand for all three). Both `--format md png` and `--format md,png` work. Default `pdf`. `md` only copies/normalises the source.
+- `--format` is **multi-select**: pass one or more of `md png svg pdf`, or `all` (shorthand for all four). Space- or comma-separated both work. Default `pdf` (vector). `md` only copies/normalises the source.
 - `--out-dir <dir>` output directory.
-- `--scale <float>` PNG render scale, default `2.0` (higher = sharper).
-- `--dpi <float>` PDF resolution, default `150`.
-- `--merge` combine all rendered pages into one book PDF (needs 2+ inputs).
+- `--scale <float>` PNG raster render scale, default `2.0` (higher = sharper). Does not affect SVG/PDF (they are resolution-independent).
+- `--dpi <float>` kept for backward compatibility; vector PDF ignores it.
+- `--merge` combine all rendered pages into one vector book PDF (needs 2+ inputs).
+- `pdf` and `svg` are TRUE vector: text is selectable/searchable and stays sharp at any zoom. Only `png` is a raster image.
 
-After rendering, **present the files** to the user with the file-preview tool. Optionally verify a PDF with `pypdfium2` (page count, text present) and render page 1 to an image to eyeball it.
+After rendering, **present the files** to the user with the file-preview tool. To verify a vector PDF, use `pypdfium2`: page count, `get_textpage().get_text_range()` should return non-empty text (proves text objects, not an image), and render page 1 to an image to eyeball it. For SVG, confirm `<path>`/`<text>` tags exist and no `<image>` tag is present.
 
 ## Rendering Style (fixed, do not reinvent)
 
@@ -173,4 +177,6 @@ Design rules baked in (from XMind's official guidance):
 - **Wall-of-text nodes**: Long sentences ruin mind map readability. Split dense ideas into a short parent node plus crisp child bullets.
 - **Large PDF**: use the `pypdfium2` fallback above; `markitdown` will hard-fail on the byte cap.
 - **Font for CJK**: the renderer auto-discovers a Chinese font (msyh/simhei on Windows, PingFang on macOS, Noto CJK/WQY on Linux). On an unfamiliar machine, install a CJK font or pass one via the font candidates in `render_mindmap.py`.
+- **Raster PDF blurs on zoom (FIXED since v1.2)**: older versions saved a Pillow PNG into the PDF, so text went soft when the viewer zoomed out/in. PDF is now vector (reportlab paths + embedded-font text objects) — selectable and infinitely sharp. Always generate PDF with the current script; do not post-process it back to an image. SVG is vector for the same reason. Only `png` is expected to blur when scaled.
+- **Vector PDF needs `reportlab`**: auto-installed on first `--format pdf` request via `ensure("reportlab")`; a CJK TTF is embedded as a subset so text renders correctly and stays selectable. If no CJK TTF exists, it falls back to the built-in STSong-Light CID font.
 - **Chromium/Edge printing** (only if choosing to rasterise an HTML instead of using `render_mindmap.py`): `--print-to-pdf` will NOT overwrite an existing PDF and will reuse a running instance — output to a fresh temp name with `--headless=new --user-data-dir=<unique>` then copy over.

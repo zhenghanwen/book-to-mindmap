@@ -34,7 +34,12 @@ SOURCES = [
 
 # (import module name, pip distribution name)
 # Optional explicit pre-install; at runtime scripts self-heal via ensure_deps.py.
-MODULES = [("markitdown", "markitdown"), ("PIL", "pillow"), ("pypdfium2", "pypdfium2")]
+MODULES = [
+    ("markitdown", "markitdown"),
+    ("PIL", "pillow"),
+    ("pypdfium2", "pypdfium2"),
+    ("reportlab", "reportlab"),
+]
 
 
 def show_interpreter() -> None:
