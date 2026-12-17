@@ -13,7 +13,7 @@ examples_en:
   - Turn this book into one mind map per chapter as SVG and vector PDF
   - Build a global-overview mind map of this book as Markdown
   - Export a vector PDF mind map with infinitely sharp, selectable text
-version: 1.2.0
+version: 1.3.0
 author: zhenghanwen
 ---
 # Book to Mindmap
