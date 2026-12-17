@@ -491,6 +491,17 @@ def save_svg(root, path):
 _PDF_STATE = {}
 
 
+def check_dependencies():
+    """Preflight: ensure the render-stage dependencies are importable.
+
+    PNG/SVG need pillow (already ensured at import time); vector PDF needs
+    reportlab. Auto-installs anything missing — never raises on a missing dep.
+    """
+    ensure("pillow")
+    ensure("reportlab")
+    print("OK: pillow and reportlab are available (auto-installed if missing).")
+
+
 def _pdf_setup():
     if _PDF_STATE.get("ready"):
         return _PDF_STATE
@@ -666,7 +677,7 @@ def _parse_formats(tokens):
 
 def main():
     ap = argparse.ArgumentParser(description="Render Markdown mind maps to PNG/SVG/vector PDF with XMind styling.")
-    ap.add_argument("input", help="A .md file or a directory of .md files")
+    ap.add_argument("input", nargs="?", help="A .md file or a directory of .md files")
     ap.add_argument("--format", nargs="+", default=["pdf"], metavar="FMT",
                     help="Output format(s), selectable: md png svg pdf (or 'all'). "
                          "png=raster, svg & pdf=true vector. "
@@ -676,7 +687,16 @@ def main():
     ap.add_argument("--dpi", type=float, default=150.0, help="PDF resolution (default: 150)")
     ap.add_argument("--merge", action="store_true",
                     help="Also merge all pages into one book PDF (needs 2+ inputs)")
+    ap.add_argument("--check", action="store_true",
+                    help="Only check render dependencies (pillow, reportlab), then exit.")
     args = ap.parse_args()
+
+    if args.check:
+        check_dependencies()
+        return
+
+    if not args.input:
+        ap.error("input is required unless --check is used")
 
     try:
         formats = _parse_formats(args.format)

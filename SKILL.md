@@ -39,8 +39,18 @@ Optional explicit pre-install (e.g. offline preparation, CI, or an air-gapped ma
 
 ```bash
 python scripts/setup_deps.py
-python scripts/setup_deps.py --check   # verify only
+python scripts/setup_deps.py --check   # verify only (ALL four deps)
 ```
+
+Preflight checks by stage (all auto-install missing deps, none crash):
+
+```bash
+python scripts/ensure_deps.py          # verify ALL four deps (markitdown, pillow, pypdfium2, reportlab)
+python scripts/split_book.py --check   # parsing stage: markitdown + pypdfium2
+python scripts/render_mindmap.py --check  # render stage: pillow + reportlab
+```
+
+The four runtime dependencies map to two stages: parsing (`split_book.py`) uses `markitdown` + `pypdfium2`; rendering (`render_mindmap.py`) uses `pillow` (PNG + text measurement) + `reportlab` (vector PDF). All four are listed in `DEPS` (ensure_deps.py), `MODULES` (setup_deps.py) and `requirements.txt` — keep the three lists in sync when adding a dependency.
 
 Both use a multi-source fallback chain (PyPI official → Aliyun → Tencent → Douban) and the absolute interpreter path, so nothing lands in the wrong Python. **Never fail a task because of a missing dependency:** if an auto-install is blocked by policy, `ensure_deps.py` raises a clear actionable error. Set `BOOK_TO_MINDMAP_NO_AUTO_INSTALL=1` to disable auto-install on a controlled machine (a clear error is then raised instead).
 
