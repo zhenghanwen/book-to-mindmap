@@ -27,7 +27,7 @@ REQUIRED = [
 OPTIONAL = ["examples_zh", "examples_en", "allowed-tools"]
 
 # Files/dirs to include in the zip (SKILL.md is the entry point).
-INCLUDE_FILES = ["SKILL.md", "README.md", "README-EN.md", "requirements.txt", "LICENSE"]
+INCLUDE_FILES = ["SKILL.md", "README.md", "README-EN.md", "CHANGELOG.md", "requirements.txt", "LICENSE"]
 INCLUDE_DIRS = ["scripts"]
 EXCLUDE_PATTERNS = ("__pycache__", ".pyc", ".pyo")
 
