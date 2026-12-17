@@ -219,10 +219,13 @@ def layout(root, scale=1.0):
     V = max(V, 680)
     CX, CY = 2000.0, V / 2.0
     probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
-    # Root box must fit the title (long book titles used to spill out of the
-    # fixed 260px box and overlap the first branch).
-    title_w = text_w(probe, root["t"], load_font(20 * scale, bold=True)) / max(scale, 1e-6)
-    RW, RH = max(260, int(title_w + 100)), 66
+    # Root box must fit the title: size it from the measured title width
+    # (a fixed 260px box made long book titles spill over the border and
+    # collide with the "+" badge / first branch). +88 leaves room on both
+    # sides for the badge.
+    rfont = load_font(20 * scale, bold=True)
+    RW = max(260, int(text_w(probe, root["t"], rfont) / max(scale, 1e-6) + 88))
+    RH = 66
     nodes, edges = [], []
 
     def place(node, d, side, edge_x, yc, ci, parent):
