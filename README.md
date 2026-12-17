@@ -85,11 +85,13 @@ book-to-mindmap/
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
 ├── requirements.txt         # 第三方依赖（markitdown + pillow + pypdfium2 + reportlab）
 ├── LICENSE                  # MIT 许可证
+├── .gitignore               # 忽略生成产物（out/、dist/、__pycache__ 等）
 └── scripts/
     ├── ensure_deps.py       # 运行时依赖自愈：缺失即自动安装并校验
     ├── split_book.py        # 电子书解析与自动分块
     ├── render_mindmap.py    # 把 .md 渲染为 PNG / 矢量 SVG / 矢量 PDF（XMind 经典样式）
-    └── setup_deps.py        # 可选的显式预装 / 自检脚本
+    ├── setup_deps.py        # 可选的显式预装 / 自检脚本
+    └── package_skill.py     # 打包为 WorkBuddy 市场上传用 zip（dist/）
 ```
 
 ## License

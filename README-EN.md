@@ -85,11 +85,13 @@ book-to-mindmap/
 ├── SKILL.md                 # Core Skill spec and two-pass extraction instructions
 ├── requirements.txt         # Third-party deps (markitdown + pillow + pypdfium2 + reportlab)
 ├── LICENSE                  # MIT License
+├── .gitignore               # Ignore generated output (out/, dist/, __pycache__, etc.)
 └── scripts/
     ├── ensure_deps.py       # Runtime dependency self-healing: auto-install + verify
     ├── split_book.py        # Ebook parsing and chunking
     ├── render_mindmap.py    # Render .md to PNG / vector SVG / vector PDF (XMind-classic style)
-    └── setup_deps.py        # Optional explicit pre-install / verify
+    ├── setup_deps.py        # Optional explicit pre-install / verify
+    └── package_skill.py     # Package into a WorkBuddy marketplace upload zip (dist/)
 ```
 
 ## License
