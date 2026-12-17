@@ -1,6 +1,6 @@
 # book-to-mindmap
 
-[中文](README.md) | **English**
+[中文](README.md) | **English** | [Changelog](CHANGELOG.md) (currently v1.2.0)
 
 **book-to-mindmap turns a whole ebook (PDF / EPUB / DOCX / TXT) into a mind map — as an Agent Skill.** It generates **Markdown, raster PNG, true-vector SVG and vector PDF itself**, with no dependency on third-party mind-mapping software such as XMind.
 
@@ -80,6 +80,7 @@ Upload a book or give its path in any Skill-capable AI assistant, and pick a mod
 
 ```text
 book-to-mindmap/
+├── CHANGELOG.md            # Version changelog (since v1.0.0)
 ├── README.md                # Chinese docs (primary)
 ├── README-EN.md             # English docs
 ├── SKILL.md                 # Core Skill spec and two-pass extraction instructions

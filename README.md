@@ -1,6 +1,6 @@
 # book-to-mindmap
 
-**中文** | [English](README-EN.md)
+**中文** | [English](README-EN.md) | [更新日志](CHANGELOG.md)（当前 v1.2.0）
 
 **book-to-mindmap 是一个把整本电子书（PDF / EPUB / DOCX / TXT）变成思维导图的 Agent Skill。** 它自己就能生成 **Markdown、PNG 图片、矢量 SVG、矢量 PDF** 四种格式，不再依赖 XMind 等第三方软件。
 
@@ -80,6 +80,7 @@ python scripts/render_mindmap.py chapters/ --format all --out-dir out --merge
 
 ```text
 book-to-mindmap/
+├── CHANGELOG.md            # 版本更新日志（v1.0.0 起）
 ├── README.md                # 中文说明文档（主）
 ├── README-EN.md             # 英文说明文档
 ├── SKILL.md                 # Agent Skill 核心规范与两步法提炼指令
